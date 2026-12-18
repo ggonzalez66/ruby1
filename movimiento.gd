@@ -116,7 +116,9 @@ const BRAKE_RECOVER_TEXTURE: Texture2D = preload("res://assets/sprites/player/vi
 const FRONTFLIP_TEXTURE: Texture2D = preload("res://assets/sprites/player/viridy/viridy_frontflip.png")
 const UPPERCUT_TEXTURE: Texture2D = preload("res://assets/sprites/player/viridy/viridy_uppercut.png")
 const UPPERCUT_REGION := Rect2(17, 52, 1055, 1366)
-const JADE_SHEETS := [JAVELIN_THROW_SHEET, WALKING_SHEET, SPRINTING_NEW_SHEET, SPRINTING_ALTERNATE_SHEET, LIQUID_SPIN_SHEET, DASH_ATTACK_TEXTURE, HURT_SHEET, LIGHT_ONE_SHEET, LIGHT_TWO_SHEET, LIGHT_THREE_SHEET]
+# Hojas que el shader pasa a la paleta jade vieja. Vacía desde el refresco al turnaround v2
+# (tools/viridy_refresh.py): todas las hojas del cuerpo ya comparten la paleta nueva.
+const JADE_SHEETS := []
 # Recortes de los sprites de una sola pose (recuadro del cuerpo, pies en el borde de abajo) y de los
 # frames del aire (misma altura, centrados en cada cuerpo).
 const AERIAL_STALL_REGION := Rect2(136, 43, 1373, 939)
@@ -524,6 +526,7 @@ var mantle_height := 0.0
 var mantle_dir := 1
 var mantle_keep_sprint := false
 var roar_active := false
+var roar_focus_paid := false
 var roar_elapsed := 0.0
 var roar_saved_speed := 0.0
 var roar_saved_direction := 0
@@ -1866,6 +1869,7 @@ func take_damage(amount: int, source_position: Vector2, attacker: Node = null, e
 		if attacker and attacker.has_method("on_deflected"):
 			attacker.on_deflected(self)
 			Stats.add("parries")
+			_reward_perfect_guard()
 			Sfx.play("parry")
 			_apply_hitstop(hitstop_deflect)
 			# Riposte: durante un instante el siguiente ataque fuerte hace el doble de daño.
@@ -2620,6 +2624,7 @@ func _start_roar() -> void:
 	Sfx.play("roar_parry")
 	Sfx.start_loop("shine_hold")
 	Stats.add("roars")
+	roar_focus_paid = false
 	roar_explosive_timer = roar_explosive_duration
 	roar_lock_timer = roar_lock_duration
 	roar_aura_on = true
@@ -2724,12 +2729,23 @@ func is_perfect_shine() -> bool:
 	# Las frames del parry: devolver aquí es una perfect devolución.
 	return _is_roar_invincible()
 
+func _reward_perfect_guard() -> void:
+	# Un pago por rugido aunque coincidan varios proyectiles y un golpe.
+	if roar_focus_paid or not Upgrades.active:
+		return
+	roar_focus_paid = true
+	var before := Upgrades.focus
+	Upgrades.add_focus(Upgrades.FOCUS_PER_PARRY)
+	if Upgrades.focus > before:
+		Fx.text(get_parent(), global_position + Vector2(0, -104), "+%d ENFOQUE" % roundi(Upgrades.focus - before), Color("82eaff"))
+
 func on_projectile_reflected(perfect: bool = false) -> void:
 	_apply_hitstop(0.07 if perfect else 0.04)
 	# Devolver un proyectil abre el riposte, igual que un parry (no saca del empuje de un bloqueo).
 	riposte_timer = riposte_duration
 	Sfx.play("parry" if perfect else "block")
 	if perfect:
+		_reward_perfect_guard()
 		Fx.text(get_parent(), global_position + Vector2(0, -62), "¡PERFECTO!", Color(1.0, 0.95, 0.6))
 		_camera_kick(0.25, 0.02)
 	elif not screw_reflecting:

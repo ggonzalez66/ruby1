@@ -370,6 +370,58 @@ def build_tower(K):
     K.S.node("BossSpawner", "Node2D", spawner_props(K, 5, 0.0))
 
 
+def district_jobs():
+    """Generar solo estas seis salas: python3 tools/generate_run_stages.py --districts-only."""
+    outside = [
+        ('VIADUCTO', [(740, 1280, -160), (1290, 1960, -320), (1970, 2830, -480), (2840, 3450, -320), (3460, 4030, -160)], [1450, 3050], 'hawk'),
+        ('SILOS GEMELOS', [(850, 1420, -180), (1070, 1570, -360), (930, 1390, -540), (2700, 3300, -180), (2650, 3200, -360), (2820, 3240, -540)], [1700, 2450], 'stinger'),
+        ('EL DESGUACE', [(600, 980, -170), (1150, 1680, -240), (1960, 2540, -160), (2700, 3110, -290), (3300, 3770, -180)], [1200, 1600, 2500, 3350], 'flyer'),
+    ]
+    for suffix, (title, walks, crates, aerial) in zip('def', outside):
+        def exterior(K, title=title, walks=walks, crates=crates):
+            decor(K, 'outdoor', (3000, -1000, 1600, 1000), fence_from='740', fence_to='2700')
+            K.block('BoundaryLeft', -60, 0, -1600, 360, K.WALL)
+            K.block('BoundaryRight', 4600, 4660, -1600, 360, K.METAL)
+            K.block('Ground', 0, 4600, 0, 300)
+            K.floor_title('TitleOutdoor', 140, -460, title)
+            for i, (a, b, y) in enumerate(walks):
+                K.catwalk(f'Bridge{i}', a, b, y)
+            for x in crates:
+                K.block(f'Cover{x}', x, x + 120, -95, 0, K.METAL)
+            for i, (a, b, y) in enumerate((walks[0], walks[2], walks[-1])):
+                camera(K, f'Watch{i}', b - 40, y - 110, 125, 36, 3.6 + i * .5)
+            door(K, 'FactoryDoor', 4220, 0, 'ENTRAR')
+        posts = [('bush', 580, 0), ('bush', 3650, 0), ('melee', 1030, 0), ('rifleman', 2140, 0),
+                 (aerial, 2420, -660), ('shield', 3870, 0), ('hound', 2820, 0, 2),
+                 ('sentinel', 3200, -580, 3), ('restorer', 3650, -310, 4)]
+        for a, b, y in (walks[1], walks[-1]):
+            posts.append(('shooter_high', (a + b) // 2, y))
+        yield (f'factory_outdoor_{suffix}.tscn', exterior, posts,
+               {'stage': '0', 'exit_path': 'NodePath("../FactoryDoor")'}, 200, 0.0)
+
+    interiors = [('DEPÓSITO', 1500, 2700, 180, 200, 'hound'),
+                 ('POZO DE EXTRACCIÓN', 820, 820, 3400, 3360, 'shield'),
+                 ('REFINERÍA', 2720, 1450, 3400, 200, 'rifleman')]
+    for suffix, (title, lo, hi, exit_x, start, patrol) in zip('def', interiors):
+        def interior(K, title=title, lo=lo, hi=hi, exit_x=exit_x):
+            indoor_shell(K, title)
+            K.block('Ground', 0, INDOOR_WIDTH, 0, 300, K.METAL)
+            indoor_floors(K, K.Tower(INDOOR_WIDTH, FLOOR), {2: (lo, lo + 360), 3: (hi, hi + 360)},
+                          {2: lo > 1200, 3: hi < 2000}, [(2070, 2460, 2), (340, 700, 3)])
+            for index, (x, y) in enumerate([(lo, 0), (hi, -440), (exit_x, -880)]):
+                left = 460 if x >= 1400 else 2540
+                K.catwalk(f'Overlook{index}', left, left + 420, y - 180)
+                camera(K, f'Eye{index}', left + 190, y - 360, 90, 48, 4.6)
+                camera(K, f'Gate{index}', x + 70, y - 360, 110, 35, 3.7)
+            door(K, 'BossDoor', exit_x, -880, 'GUARDIÁN')
+        posts = [('melee', 1320, 0), (patrol, 2050, 0), ('shooter', 2380, 0),
+                 ('rifleman', 450, -440), ('melee', 2010, -440), ('shooter', 3180, -440),
+                 ('shield', 1250, -880), ('shooter', 2350, -880), ('stinger', 1860, -1080, 2),
+                 ('hound', 730, -440, 3), ('restorer', 1740, -630, 4), ('sentinel', 2160, -1100, 5)]
+        yield (f'factory_indoor_{suffix}.tscn', interior, posts,
+               {'stage': '1', 'exit_path': 'NodePath("../BossDoor")'}, start, None)
+
+
 def main():
     jobs = [
         ("factory_outdoor.tscn", build_outdoor, OUTDOOR_SPAWNS, {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, 200, 0.0),
@@ -381,7 +433,11 @@ def main():
         ("factory_boss.tscn", build_boss, [], {"stage": "2", "spawner_path": 'NodePath("../BossSpawner")', "right_portal_x": f"{ARENA_WIDTH - 250}"}, 200, None),
         ("tower_finale.tscn", build_tower, [], {"stage": "3", "spawner_path": 'NodePath("../BossSpawner")', "sun_position": K_vec(ARENA_WIDTH - 450, 0)}, 200, None),
     ]
+    jobs.extend(district_jobs())
+    import sys
     for filename, build, spawns, props, player_x, background in jobs:
+        if '--districts-only' in sys.argv and not filename.endswith(('_d.tscn', '_e.tscn', '_f.tscn')):
+            continue
         K = importlib.reload(level_kit)
         scene(K, props, spawns, build, player_x, background=background)
         K.S.write(K.PROJECT / filename)

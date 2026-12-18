@@ -45,6 +45,9 @@ var flight_time := 0.0
 var cooldown := 0.0
 var flash_timer := 0.0
 var knock_velocity := 0.0
+const LOCK_TIME := 0.38
+var dive_target := Vector2.ZERO
+var dive_locked := false
 var dive_direction := Vector2.ZERO
 var dive_left := 0.0
 var dive_hit_done := false
@@ -140,6 +143,7 @@ func reset_dummy() -> void:
 	flash_timer = 0.0
 	knock_velocity = 0.0
 	launched = false
+	dive_locked = false
 	flight_time = 0.0
 	visible = true
 	visual.rotation = 0.0
@@ -179,9 +183,15 @@ func _physics_process(delta: float) -> void:
 			if cooldown <= 0.0 and player and _can_see(player):
 				_start_watch(player)
 		State.WATCH:
-			# Planea en el sitio mirando a Viridy, con el aviso, antes de lanzarse.
-			_face(player)
-			FLIGHT_MOTION.move_to(self, collision_shape, Vector2(global_position.x, lerpf(global_position.y, home.y - 18.0 + sin(flight_time * 9.0) * 4.0, minf(4.0 * delta, 1.0))))
+			if not dive_locked and player:
+				_face(player)
+				var hover_y := home.y - 18.0 + sin(flight_time * 9.0) * 4.0
+				FLIGHT_MOTION.move_to(self, collision_shape, Vector2(global_position.x, lerpf(global_position.y, hover_y, minf(4.0 * delta, 1.0))))
+				if state_timer <= minf(LOCK_TIME, watch_time * 0.5):
+					dive_locked = true
+					dive_target = player.global_position + Vector2(0, -18)
+			if dive_locked:
+				warning_label.queue_redraw()
 			if state_timer <= 0.0:
 				_start_dive(player)
 		State.DIVE:
@@ -216,18 +226,31 @@ func _face(player: Node2D) -> void:
 func _start_watch(player: Node2D) -> void:
 	state = State.WATCH
 	state_timer = watch_time
+	dive_locked = false
+	if not warning_label.draw.is_connected(_draw_dive):
+		warning_label.draw.connect(_draw_dive)
 	warning_label.visible = true
 	_face(player)
 	Sfx.play("hawk_screech")
+
+func _draw_dive() -> void:
+	if not dive_locked:
+		return
+	var start := -warning_label.position
+	var target := dive_target - global_position
+	var line := Color(1.0, 0.56, 0.18, 0.7)
+	warning_label.draw_dashed_line(start, start + target, line, 2.0, 10.0)
+	var radius := lerpf(7.0, CONTACT_RADIUS, clampf(state_timer / LOCK_TIME, 0.0, 1.0))
+	warning_label.draw_arc(start + target, radius, 0.0, TAU, 24, WARNING_COLOR, 2.0)
 
 func _start_dive(player: Node2D) -> void:
 	warning_label.visible = false
 	if player == null or player.current_health <= 0:
 		state = State.CLIMB
 		return
-	# En línea recta hacia donde está Viridy al lanzarse (un poco más allá).
-	var target: Vector2 = player.global_position + Vector2(0, -18)
-	var offset: Vector2 = target - global_position
+	# El aguijón comparte la embestida pero apunta hasta el último fotograma.
+	var target := dive_target if dive_locked else player.global_position + Vector2(0, -18)
+	var offset := target - global_position
 	dive_direction = offset.normalized() if offset.length() > 1.0 else Vector2.DOWN
 	dive_left = offset.length() + dive_overshoot
 	dive_hit_done = false
@@ -244,6 +267,8 @@ func _update_dive(delta: float, player: Node2D) -> void:
 	to = global_position
 	dive_left -= step
 	_check_dive_hit(player, from, to)
+	if state != State.DIVE: # El parry ya resolvió el impacto, incluso junto al suelo.
+		return
 	if blocked:
 		# Se estrella: polvo y aturdido un momento.
 		Fx.puff(get_parent(), to + dive_direction * 24.0, Color(0.8, 0.7, 0.55, 0.9))
@@ -360,6 +385,10 @@ func _update_visual(delta: float) -> void:
 	match state:
 		State.WATCH:
 			flap_speed = 20.0
+			if dive_locked:
+				var aim := dive_target - global_position
+				target_rotation = Vector2(aim.x * facing, aim.y).angle()
+				flap_speed = 0.0
 		State.DIVE:
 			flap_speed = 0.0
 			# Alas recogidas y el cuerpo apuntando a la picada.

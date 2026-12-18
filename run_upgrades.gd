@@ -71,6 +71,7 @@ const PIERCING_WEAPONS := ["spear", "pistol"]
 const FOCUS_MAX := 100.0
 const FOCUS_PER_RESERVE := 40.0
 const FOCUS_PER_HIT := 2.0
+const FOCUS_PER_PARRY := 10.0
 const FOCUS_PER_EXECUTION := 30.0
 const SPEAR_STING_BONUS := 1.25
 

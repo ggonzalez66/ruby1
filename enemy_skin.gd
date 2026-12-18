@@ -11,7 +11,12 @@ var pulse_source: Node2D
 var pulse_rest := 0.0
 
 func dress(visual: Node2D, body_poly: Polygon2D, art: String, replaced: Array, pulse_with: Node2D = null, feet_y := 0.0) -> Sprite2D:
-	texture = load("res://assets/sprites/enemies/%s.png" % art)
+	var path := "res://assets/sprites/enemies/forge_v3/%s.png" % art
+	if ResourceLoader.exists(path):
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	else:
+		path = "res://assets/sprites/enemies/%s.png" % art
+	texture = load(path)
 	body = body_poly
 	base_color = body_poly.color
 	pulse_source = pulse_with

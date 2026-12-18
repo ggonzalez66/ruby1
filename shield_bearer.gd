@@ -95,7 +95,10 @@ func _physics_process(delta: float) -> void:
 	shield.position = shield.position.lerp(Vector2(14, -14) if lowered else Vector2(20, -30), 10.0 * delta)
 
 func guard_up() -> bool:
-	return state in [State.IDLE, State.CHASE, State.TELEGRAPH] and not launched
+	# Al levantar la maza ya no puede cubrirse: un ligero a tiempo interrumpe.
+	if state == State.TELEGRAPH:
+		return not launched and state_timer > telegraph_time * 0.3
+	return state in [State.IDLE, State.CHASE] and not launched
 
 func _in_front(point_x: float) -> bool:
 	return (point_x - global_position.x) * facing > -6.0

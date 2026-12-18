@@ -49,6 +49,8 @@ var knock_velocity := 0.0
 var flash_timer := 0.0
 var swing_hit_done := false
 var lunge_left := 0.0
+const MISS_PENALTY := 0.25
+const SWING_HEIGHT := 44.0
 var spawn_position := Vector2.ZERO
 # Lanzado por un uppercut: sube hasta un punto, flota un momento y cae (esa caída no lo revienta).
 var launched := false
@@ -173,13 +175,18 @@ func _physics_process(delta: float) -> void:
 				state = State.CHASE
 				_face(player)
 				var dx: float = player.global_position.x - global_position.x
-				if abs(dx) <= attack_range and grounded:
+				if grounded and absf(dx) <= attack_range and _can_strike(player):
+					# El aviso fija tanto el lado como el alcance de la zancada.
+					lunge_left = clampf(dx * facing - strike_distance, 0.0, max_lunge)
 					_start_telegraph()
+					if state == State.TELEGRAPH and not warning_label.draw.is_connected(_draw_reach):
+						warning_label.draw.connect(_draw_reach)
 				elif grounded:
 					_move_horizontally(sign(dx) * speed * delta, true)
 			else:
 				state = State.IDLE
 		State.TELEGRAPH:
+			warning_label.queue_redraw()
 			var progress: float = 1.0 - state_timer / telegraph_time
 			arm.rotation = lerp(0.9, -1.9, ease(clamp(progress * 1.5, 0.0, 1.0), 0.5))
 			if state_timer <= 0.0:
@@ -188,11 +195,6 @@ func _physics_process(delta: float) -> void:
 				Sfx.play("enemy_swing")
 				swing_hit_done = false
 				warning_label.visible = false
-				# Avance del zarpazo: lo que falte para tener a Rengar a tiro (con tope).
-				lunge_left = 0.0
-				if player:
-					_face(player)
-					lunge_left = clamp(abs(player.global_position.x - global_position.x) - strike_distance, 0.0, max_lunge)
 		State.SWING:
 			var progress: float = clamp(1.0 - state_timer / swing_time, 0.0, 1.0)
 			arm.rotation = lerp(-1.9, 1.3, progress)
@@ -201,9 +203,9 @@ func _physics_process(delta: float) -> void:
 				lunge_left -= step
 				_move_horizontally(facing * step, true)
 			_check_swing_hit(player)
-			if state_timer <= 0.0:
+			if state == State.SWING and state_timer <= 0.0:
 				state = State.RECOVER
-				state_timer = recover_time
+				state_timer = recover_time + (0.0 if swing_hit_done else MISS_PENALTY)
 		State.RECOVER, State.STAGGER:
 			arm.rotation = lerp_angle(arm.rotation, 0.9, 6.0 * delta)
 			visual.rotation = lerp(visual.rotation, 0.0, 6.0 * delta)
@@ -263,14 +265,34 @@ func _start_telegraph() -> void:
 	state_timer = telegraph_time
 	warning_label.visible = true
 
+# Dibujar sobre el propio aviso lo oculta también al interrumpir, lanzar o reiniciar.
+func _draw_reach() -> void:
+	var start := Vector2(0, -6)
+	var tip := start + Vector2(facing * (lunge_left + attack_reach), 0)
+	var wall := terrain_ray(global_position + start, global_position + tip)
+	if not wall.is_empty():
+		tip.x = wall.position.x - global_position.x
+	start -= warning_label.position
+	tip -= warning_label.position
+	var progress := clampf(1.0 - state_timer / telegraph_time, 0.0, 1.0)
+	warning_label.draw_line(start, tip, Color(0.9, 0.25, 0.12, 0.45), 3.0)
+	warning_label.draw_line(start, start.lerp(tip, progress), WARNING_COLOR, 3.0)
+	warning_label.draw_line(tip, tip + Vector2.UP * 9.0, WARNING_COLOR, 3.0)
+
+func _clear_strike_path(player: Node2D) -> bool:
+	return terrain_ray(global_position + impact_offset, player.global_position + Vector2(0, -24)).is_empty()
+
+func _can_strike(player: Node2D) -> bool:
+	return absf(player.global_position.y - global_position.y) < SWING_HEIGHT and _clear_strike_path(player)
+
 func _check_swing_hit(player: Node2D) -> void:
-	if swing_hit_done or player == null:
+	if swing_hit_done or player == null or not _clear_strike_path(player):
 		return
 	var dx: float = (player.global_position.x - global_position.x) * facing
 	var dy: float = player.global_position.y - global_position.y
 	# Con el rugido activo, que la cuchilla toque su aura ya cuenta (el golpe se parrea).
 	var blade_reaches_aura: bool = player.has_method("parry_reaches") and player.parry_reaches(arm.global_position, arm.to_global(Vector2(94, 0)))
-	if blade_reaches_aura or (dx > -10.0 and dx < attack_reach and abs(dy) < 44.0):
+	if blade_reaches_aura or (dx > -10.0 and dx < attack_reach and absf(dy) < SWING_HEIGHT):
 		swing_hit_done = true
 		player.take_damage(attack_damage, global_position + Vector2(0, -26), self)
 

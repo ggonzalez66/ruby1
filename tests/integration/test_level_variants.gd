@@ -98,7 +98,7 @@ func variant_choice() -> void:
 		run_state._pick_fight_layout()
 		seen[run_state.fight_scene(0)] = true
 		seen[run_state.fight_scene(1)] = true
-	check(seen.size() == 6, "salen las tres afueras y los tres interiores (%d)" % seen.size())
+	check(seen.size() == 12, "salen las seis afueras y los seis interiores (%d)" % seen.size())
 	run_state.fight_layout = [1, 2, 0]
 	check(run_state.fight_phase_of("res://factory_outdoor_b.tscn") == 0 and run_state.fight_scene(1) == "res://factory_indoor_c.tscn", "de las afueras B se pasa al interior elegido")
 	check(run_state.fight_scene(2) == "res://factory_boss.tscn", "el guardián es siempre el mismo")

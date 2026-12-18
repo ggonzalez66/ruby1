@@ -20,14 +20,15 @@ const SHOP_SCENE := "res://fox_shop.tscn"
 const TOWER_SCENE := "res://tower_finale.tscn"
 const PARKOUR_SCENE := "res://sun_world.tscn"
 # Variantes de nivel: cada enfrentamiento elige una versión de las afueras y otra de dentro de la fábrica
-# (la A original, el canal / sótano inundado y el patio de carga / línea de montaje).
+# con mazos independientes para las dos fases.
 const FIGHT_VARIANTS := [
-	["res://factory_outdoor.tscn", "res://factory_outdoor_b.tscn", "res://factory_outdoor_c.tscn"],
-	["res://factory_indoor.tscn", "res://factory_indoor_b.tscn", "res://factory_indoor_c.tscn"],
+	["res://factory_outdoor.tscn", "res://factory_outdoor_b.tscn", "res://factory_outdoor_c.tscn",
+		"res://factory_outdoor_d.tscn", "res://factory_outdoor_e.tscn", "res://factory_outdoor_f.tscn"],
+	["res://factory_indoor.tscn", "res://factory_indoor_b.tscn", "res://factory_indoor_c.tscn",
+		"res://factory_indoor_d.tscn", "res://factory_indoor_e.tscn", "res://factory_indoor_f.tscn"],
 	["res://factory_boss.tscn"],
 ]
-const RUN_SCENES := ["res://factory_outdoor.tscn", "res://factory_indoor.tscn", "res://factory_boss.tscn",
-	"res://factory_outdoor_b.tscn", "res://factory_outdoor_c.tscn", "res://factory_indoor_b.tscn", "res://factory_indoor_c.tscn",
+const RUN_SCENES := FIGHT_VARIANTS[0] + FIGHT_VARIANTS[1] + FIGHT_VARIANTS[2] + [
 	FOUNTAIN_SCENE, SHOP_SCENE, TOWER_SCENE, PARKOUR_SCENE]
 
 const START := "start"
@@ -45,6 +46,14 @@ const ROWS := [[3, 3], [2, 4], [1, 5], [0, 6], [0, 6], [1, 5]]
 # La Torre se alcanza desde estas columnas de la última fila.
 const TOWER_COLUMNS := [2, 3, 4]
 const TOWER_CELL := Vector2i(3, 6)
+const CITY_ROW := 4
+const SPECIALISTS := ["", "", "stinger", "hound", "shield", "restorer"]
+const TACTICS := ["", "Dos parries cargan un hechizo.", "Aguijón: corta su embestida.",
+	"Sabueso: usa parry, no bloqueo.", "Escudero: ataca por detrás.", "Reparador: derríbalo primero."]
+const DISTRICTS := ["Árbol Madre", "Bosque de savia", "Marisma azul", "Tala de ceniza",
+	"Muralla de escoria", "Fundición de rubíes", "La Torre"]
+const DISTRICT_COLORS := [Color("a1e891"), Color("b5e481"), Color("64dfed"), Color("ffbf72"),
+	Color("ff8560"), Color("ff638a"), Color("ffdc72")]
 const FADE_TIME := 0.22
 
 var active := false
@@ -63,6 +72,7 @@ var fade_rect: ColorRect
 var changing := false
 # Variante elegida para cada fase del enfrentamiento actual; las pruebas la fijan apagando layout_variants.
 var layout_variants := true
+var layout_decks := {}
 var fight_layout: Array = [0, 0, 0]
 
 func _ready() -> void:
@@ -88,6 +98,7 @@ func start_run(seed_value: int = -1) -> void:
 	active = true
 	finished = false
 	fights_cleared = 0
+	layout_decks.clear()
 	health = -1
 	map_seed = seed_value if seed_value >= 0 else randi()
 	generate_map(map_seed)
@@ -195,13 +206,29 @@ func enter(cell: Vector2i) -> bool:
 			change_scene(TOWER_SCENE)
 	return true
 
+func inside_city(cell: Vector2i) -> bool:
+	return cell.y >= CITY_ROW
+
+func district(cell: Vector2i) -> String:
+	return DISTRICTS[cell.y]
+
 func depth() -> int:
 	# Dificultad de los enfrentamientos: 1 en el primero y sube con cada uno superado.
 	return fights_cleared + 1
 
 func _pick_fight_layout() -> void:
 	for phase in range(FIGHT_VARIANTS.size()):
-		fight_layout[phase] = randi() % FIGHT_VARIANTS[phase].size() if layout_variants else 0
+		if not layout_variants or FIGHT_VARIANTS[phase].size() == 1:
+			fight_layout[phase] = 0
+			continue
+		var deck: Array = layout_decks.get(phase, [])
+		if deck.is_empty():
+			deck = range(FIGHT_VARIANTS[phase].size())
+			deck.shuffle()
+			if layout_decks.has(phase) and deck.back() == fight_layout[phase]:
+				deck.push_front(deck.pop_back())
+			layout_decks[phase] = deck
+		fight_layout[phase] = deck.pop_back()
 
 func fight_scene(phase: int) -> String:
 	var options: Array = FIGHT_VARIANTS[phase]

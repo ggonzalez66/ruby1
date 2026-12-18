@@ -102,11 +102,37 @@ func _start_wave() -> void:
 		phase_timer = boss_intro_time
 		_show_banner("¡LOS TRES GUARDIANES!" if stage == Stage.TOWER else "¡EL GUARDIÁN DE LA FÁBRICA!", Color(1.0, 0.75, 0.4))
 		return
-	_show_banner("%s · ENFRENTAMIENTO %d" % [STAGE_NAMES[stage], round_number], Color(1.0, 0.9, 0.55))
+	var heading: String = STAGE_NAMES[stage]
+	var tint := Color(1.0, 0.9, 0.55)
+	var row := RunState.current.y if RunState.active else 0
+	if row in range(1, 6):
+		tint = RunState.DISTRICT_COLORS[row]
+		if stage == Stage.OUTDOOR:
+			preload("res://district_sky.gd").install(get_parent())
+			banner.position.y = 99
+			banner.add_theme_font_size_override("font_size", 28)
+			heading = RunState.district(RunState.current).to_upper()
+			if RunState.inside_city(RunState.current):
+				heading = "CIUDAD NEGRA · " + heading
+				const BLOCK := preload("res://platform.gd")
+				for block in get_parent().get_children():
+					if block.get_script() == BLOCK and block.style == BLOCK.Style.GROUND:
+						block.style = BLOCK.Style.METAL
+		else:
+			get_parent().get_node("FactoryDecor").self_modulate = Color.WHITE.lerp(tint, 0.28)
+	_show_banner(heading, tint)
+	var specialist := false
 	for marker in _markers():
 		var kind: String = marker.get_meta(&"kind", "")
 		if kind != "bush" and round_number >= int(marker.get_meta(&"min_depth", 1)):
-			_spawn_kind(kind, marker.global_position)
+			var at: Vector2 = marker.global_position
+			# Sustituir un solo puesto de suelo, sin inflar la oleada ni mover a los tiradores altos.
+			if not specialist and kind == "melee" and row in range(2, 6):
+				specialist = true
+				kind = RunState.SPECIALISTS[row]
+				if kind in ["stinger", "restorer"]:
+					at.y -= 120.0
+			_spawn_kind(kind, at)
 
 func _spawn_kind(kind: String, at: Vector2) -> void:
 	match kind:

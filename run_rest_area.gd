@@ -26,6 +26,7 @@ func _ready() -> void:
 	get_tree().paused = false
 	TimeControl.set_slow_motion(false)
 	add_child(JUNGLE.new())
+	preload("res://district_sky.gd").install(self)
 	_build_level()
 	for x in [-30.0, width + 30.0]:
 		_block(Vector2(x, -700), Vector2(60, 2200), PLATFORM.Style.WALL)

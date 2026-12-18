@@ -9,7 +9,7 @@ extends Node2D
 const IDLE_SHEET: Texture2D = preload("res://assets/sprites/player/viridy/viridy_idle.png")
 const IDLE_REGION := Rect2(0, 0, 543, 616)
 const RADIUS := 36.0
-const BACKGROUND_TOP := Color(0.05, 0.12, 0.1)
+const BACKGROUND_TOP := Color("261324")
 const BACKGROUND_BOTTOM := Color(0.12, 0.2, 0.13)
 const TITLE_COLOR := Color(1.0, 0.86, 0.5)
 const TEXT_COLOR := Color(0.93, 1.0, 0.86)
@@ -146,6 +146,14 @@ func _draw() -> void:
 		draw_line(cell_position(RunState.current), cell_position(cell), Color(AVAILABLE_BORDER, 0.35), 4.0)
 	for cell in RunState.cells:
 		_draw_cell(cell)
+	# El límite sigue las aristas inferiores de la primera fila urbana.
+	for cell in RunState.cells:
+		if cell.y == RunState.CITY_ROW:
+			var hex := _hex(cell_position(cell), RADIUS)
+			var wall := PackedVector2Array([hex[0], hex[1], hex[2]])
+			draw_polyline(wall, Color("321521"), 7.0, true)
+			draw_polyline(wall, Color("ff8a63"), 2.5, true)
+			draw_rect(Rect2(hex[1] - Vector2(3, 3), Vector2(6, 6)), Color("ffcb85"))
 	_draw_tower(cell_position(RunState.TOWER_CELL))
 	_draw_token(token_position + Vector2(0, sin(time * 3.0) * 3.0))
 
@@ -155,6 +163,8 @@ func _draw_cell(cell: Vector2i) -> void:
 	var visited: bool = RunState.visited.has(cell) and cell != RunState.current
 	var available: bool = cell in moves
 	var fill: Color = TYPE_COLORS.get(kind, Color.GRAY)
+	if kind == "fight":
+		fill = RunState.DISTRICT_COLORS[cell.y].darkened(0.54)
 	if visited:
 		fill = fill.lerp(VISITED_TINT, 0.65)
 	elif not available:
@@ -282,7 +292,7 @@ func _build_ui() -> void:
 	legend_column.add_theme_constant_override("separation", 8)
 	legend.add_child(legend_column)
 	legend_column.add_child(_label("LEYENDA", 16, TITLE_COLOR))
-	for entry in [["fountain", "Fuente · curación"], ["fight", "Campamento · enfrentamiento"], ["shop", "Zorro comerciante"]]:
+	for entry in [["fountain", "Fuente · curación"], ["fight", "Fábrica · combate"], ["shop", "Zorro comerciante"]]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		var icon := Control.new()
@@ -291,6 +301,12 @@ func _build_ui() -> void:
 		row.add_child(icon)
 		row.add_child(_label(entry[1], 14, TEXT_COLOR))
 		legend_column.add_child(row)
+	legend_column.add_child(HSeparator.new())
+	legend_column.add_child(_label("RUTA A LA TORRE", 15, TITLE_COLOR))
+	for index in range(5, 0, -1):
+		legend_column.add_child(_label(RunState.DISTRICTS[index], 15, RunState.DISTRICT_COLORS[index]))
+		if index == RunState.CITY_ROW:
+			legend_column.add_child(_label("━━  CIUDAD NEGRA  ▲", 14, Color("ff8a63")))
 	# Estado de la run (derecha).
 	var status := _panel(Control.PRESET_CENTER_RIGHT, Vector2(-268, -150))
 	var column := VBoxContainer.new()
@@ -344,10 +360,14 @@ func _refresh_ui() -> void:
 		var kind: String = RunState.cell_type(selected)
 		var text: String = RunState.TYPE_NAMES.get(kind, kind)
 		if kind == "fight":
-			text += " %d" % RunState.depth()
+			text = "Fábrica · Combate %d\n%s" % [RunState.depth(), RunState.TACTICS[selected.y]]
 		elif kind == "tower":
 			text += " · los tres guardianes"
-		selection_label.text = text
+		var region := RunState.district(selected)
+		if RunState.inside_city(selected):
+			region = ("Ciudad Negra" if RunState.inside_city(RunState.current) else "Cruzar a Ciudad Negra") + "\n" + region
+		selection_label.text = region + "\n" + text
+		selection_label.add_theme_color_override("font_color", RunState.DISTRICT_COLORS[selected.y])
 	_refresh_hint()
 
 func _refresh_hint() -> void:
