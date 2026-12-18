@@ -829,10 +829,7 @@ func _physics_process(delta: float) -> void:
 				# Durante el dash el salto se guarda y sale al terminar (salto largo si sigue corriendo).
 				dash_jump_buffered = true
 
-	# La lanza jade se lanza al soltar LT y se recupera pulsándolo otra vez (light_combo.gd). Las demás armas
-	# disparan con Aim + RT; la pistola es semiautomática.
-	if combo.aim and Upgrades.ranged_weapon() != Upgrades.DEFAULT_WEAPON and not _blocks_actions() and Input.is_action_just_pressed("dash"):
-		_throw_spear()
+	# Todas las armas disparan al soltar LT (light_combo.gd); la lanza se recupera pulsándolo otra vez.
 
 	if Input.is_action_just_pressed("attack") and not _blocks_actions():
 		if combo.aim:

@@ -19,12 +19,12 @@ El cuerpo serpentino dibujado (`beast_trail.gd`) solo acompaña las ejecuciones;
 | Aim (mantener) / recuperar la lanza clavada (un toque) | LT | Clic central |
 | Soltarse del sabueso (machacar) | X | Clic izquierdo |
 | Apuntar en Aim | Stick derecho | Ratón |
-| Lanzar la lanza en Aim | RT | Shift |
+| Disparar / lanzar (todas las armas) | soltar LT | soltar el botón de Aim |
 | Dash / correr | RT | Shift |
 | Parry / guardia | LB o B | Tab |
 | Cámara lenta | RB | — |
 
-Es el esquema de antes de las armas (versión de controles 9). Los ajustes guardados en las versiones 5 a 8 recuperan LT, el parry y la cámara lenta en su botón por defecto. Aim permite caminar y saltar, pero cancela la carrera y el dash, y RT lanza en vez de dashear. Mientras LT siga pulsado (también después de lanzar) RT nunca dashea ni corre, y un RT pulsado con LT no dashea hasta soltarlo y volver a pulsarlo.
+Es el esquema de antes de las armas (versión de controles 9). Los ajustes guardados en las versiones 5 a 8 recuperan LT, el parry y la cámara lenta en su botón por defecto. Aim permite caminar y saltar, pero cancela la carrera y el dash. Todas las armas, incluida la pistola, disparan al soltar LT (una bala por suelta); RT no dispara. Mientras LT siga pulsado (también después de lanzar) RT nunca dashea ni corre, y un RT pulsado con LT no dashea hasta soltarlo y volver a pulsarlo.
 
 El dash usa una sola pose, `viridy_dash.png`, con sus colores originales.
 
@@ -63,7 +63,7 @@ Queda como alternativa una v1 de 3 frames hecha con SD (`viridy_kick1_arcade.png
 
 ## Lanza jade
 
-Mantener LT abre Aim; RT la lanza en la dirección apuntada a 1300 px/s. Vuela recta 0,45 s y luego la gravedad la curva. Se clava en un enemigo (marca con quemadura no letal de hasta 2 s) o en el terreno. Con la lanza clavada, un toque de LT la recupera; en vuelo no. El regreso hace poco daño (2, luego 70 %, 49 %… por orden de contacto, mínimo 1) y atrae una vez a cada enemigo atravesado (Soul pull). Recuperarla con LT mantenido no reabre Aim hasta volver a pulsarlo.
+Mantener LT abre Aim; al soltarlo se lanza en la dirección apuntada a 1300 px/s. Vuela recta 0,45 s y luego la gravedad la curva. Se clava en un enemigo (marca con quemadura no letal de hasta 2 s) o en el terreno. Con la lanza clavada, un toque de LT la recupera; en vuelo no. El regreso hace poco daño (2, luego 70 %, 49 %… por orden de contacto, mínimo 1) y atrae una vez a cada enemigo atravesado (Soul pull). Recuperarla con LT mantenido no reabre Aim hasta volver a pulsarlo.
 
 **Shine lanza:** rugir (parry) mientras la lanza vuelve la dispara otra vez, recta, contra el último enemigo en que estuvo clavada. Encadena recuperar, rugir y recuperar. Los enemigos que la shinean de vuelta siguen funcionando como antes.
 

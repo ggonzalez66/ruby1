@@ -59,8 +59,9 @@ func tick(delta: float) -> void:
 	if player.is_on_floor():
 		air_stall = false
 	window = maxf(window - delta, 0.0)
-	# LT: con la lanza en la mano se apunta mientras se mantiene y al soltarlo se lanza; con la lanza fuera,
-	# volver a pulsarlo la recupera. Las demás armas apuntan con LT y disparan con RT.
+	# LT: todas las armas (lanza, pistola, granada, railgun...) apuntan mientras se mantiene y disparan al
+	# soltarlo; RT no dispara. Con la lanza fuera, volver a pulsarlo la recupera. La pistola es una bala
+	# por suelta (semiautomática por construcción).
 	var was_aiming := aim
 	if Input.is_action_just_pressed("throw_knife"):
 		if player.has_knife:
@@ -68,7 +69,7 @@ func tick(delta: float) -> void:
 		else:
 			player.recall_spear()
 	if not Input.is_action_pressed("throw_knife"):
-		if was_aiming and aim_armed and Upgrades.ranged_weapon() == Upgrades.DEFAULT_WEAPON:
+		if was_aiming and aim_armed:
 			player._throw_spear()
 		aim_armed = false
 	if not Input.is_action_pressed("dash"):
