@@ -9,14 +9,21 @@ extends CharacterBody2D
 @export var uppercut_flip_lead_time := 0.18
 @export var uppercut_flip_duration := 0.24
 
-const RUSH_DURATION := 0.78
-const RUSH_INTERVAL := 0.085
-const RUSH_LIMIT := 6
-var rush_hits := -1 # -1: remate convencional; 0..6: golpes extra de apertura.
+# Machacado del crítico: cada pulsación válida daña al instante (ruby_core.rush_strike); sin golpe acumulado al final.
+const RUSH_DURATION := 1.0
+const RUSH_INTERVAL := 0.07
+const RUSH_LIMIT := 8
+const MASH_PROMPT := preload("res://mash_prompt.gd")
+var rush_hits := -1 # -1: remate convencional; 0..RUSH_LIMIT: pulsaciones del machacado.
 var rush_next := 0.0
 var rush_armed := false
-var rush_hint: Label
-var rush_meter: ProgressBar
+var rush_lethal := false
+var rush_hint: Node2D
+# Ataque fuerte según la velocidad: la velocidad horizontal justo antes de iniciarlo multiplica su daño.
+const HEAVY_SPEED_FLOOR := 560.0
+const HEAVY_SPEED_SPAN := 720.0
+const HEAVY_SPEED_MAX_BONUS := 5.0
+var heavy_entry_speed := 0.0
 var execution_core: Node2D
 var execution_started := false
 var execution_previous_z := 0
@@ -2512,7 +2519,9 @@ func try_soul_execution(target: Node2D) -> bool:
 	heavy_trajectory = HEAVY_ARC
 	global_position = destination
 	Fx.jade_splash(get_parent(), from + Vector2(0, -14), Vector2.UP, 0.35)
-	_queue_execution(core)
+	# Recall contra un guardián OPEN (antes un crítico): el mismo machacado que el pesado. Contra un enemigo
+	# normal OPEN el recall sigue siendo una ejecución completa.
+	_queue_execution(core, core.boss and core.open_time > 0.0 and not core.dying and not core.final_open)
 	Stats.add("soul_executions")
 	return true
 
@@ -3460,6 +3469,7 @@ func _start_ground_charged_attack() -> void:
 	_refresh_attack_hits()
 
 func _start_heavy_attack(allow_uppercut: bool = true) -> void:
+	heavy_entry_speed = absf(velocity.x)
 	_cancel_light_recovery_for_heavy()
 	if combo.active:
 		# Pulsado en el startup o el golpe de un ligero: sale en cuanto empiece su recovery.
@@ -4250,7 +4260,10 @@ func _hit_area(area: Area2D) -> void:
 		return
 
 	if area.has_method("take_hit"):
-		var damage: int = int(round(_get_attack_damage() * Ferocity.damage_multiplier()))
+		var speed_multiplier := heavy_speed_multiplier() if attack_mode in [ATTACK_HEAVY, ATTACK_HEAVY_GROUND, ATTACK_UPPERCUT] else 1.0
+		var damage: int = int(round(_get_attack_damage() * Ferocity.damage_multiplier() * speed_multiplier))
+		if speed_multiplier >= 1.5:
+			_speed_strike_feedback(area, speed_multiplier, damage)
 		area.take_hit(global_position, facing, Upgrades.strike(area, _element_slot(), damage, attack_mode == ATTACK_HEAVY))
 		# Mejora Ejecución certera: si el ataque fuerte lo deja sin vida, lo ejecuta en el acto.
 		if attack_mode in [ATTACK_HEAVY, ATTACK_HEAVY_GROUND, ATTACK_UPPERCUT] and Upgrades.has("sure_execution"):
@@ -4532,6 +4545,18 @@ func _apply_light_hit_air_boost() -> void:
 	# también el impulso hacia arriba que trajera (salto), para seguir pegándole a la misma altura.
 	velocity.y = clampf(velocity.y, light_hit_air_boost, 0.0)
 
+# 1.0 a ritmo de carrera; sube con una curva generosa hasta 1 + HEAVY_SPEED_MAX_BONUS con el bunnyhop.
+func heavy_speed_multiplier(speed: float = -1.0) -> float:
+	var at := heavy_entry_speed if speed < 0.0 else speed
+	var t := clampf((at - HEAVY_SPEED_FLOOR) / HEAVY_SPEED_SPAN, 0.0, 1.0)
+	return 1.0 + HEAVY_SPEED_MAX_BONUS * pow(t, 1.15)
+
+func _speed_strike_feedback(area: Area2D, multiplier: float, damage: int) -> void:
+	var at := _get_target_center(area)
+	Fx.impact(get_parent(), at, Fx.GOLD, 1.2 + 0.35 * multiplier)
+	Fx.text(get_parent(), at + Vector2(0, -58), "¡IMPACTO VELOZ ×%.1f!  −%d" % [multiplier, damage], Color(1.0, 0.82, 0.3))
+	_camera_kick(0.12 + 0.03 * multiplier, 0.016 + 0.004 * multiplier)
+
 func _get_attack_damage() -> int:
 	var multiplier := 2 if riposte_attack else 1
 	match attack_mode:
@@ -4699,6 +4724,7 @@ func _respawn_player() -> void:
 
 func _queue_execution(core: Node2D, rush := false) -> void:
 	rush_hits = 0 if rush else -1
+	rush_lethal = false
 	rush_next = 0.0
 	rush_armed = not Input.is_action_pressed("heavy_attack")
 	execution_core = core
@@ -4737,51 +4763,57 @@ func _begin_execution() -> void:
 	Sfx.play("shine", -3.0, 1.25)
 	execution_started = true
 	if rush_hits >= 0:
-		rush_hint = Label.new()
-		rush_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rush_hint.size = Vector2(208, 42)
+		rush_hint = MASH_PROMPT.new()
+		rush_hint.action = "heavy_attack"
 		rush_hint.z_index = 15
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color("160f1af5")
-		plate.set_corner_radius_all(6)
-		plate.content_margin_bottom = 9
-		rush_hint.add_theme_stylebox_override("normal", plate)
-		rush_hint.add_theme_constant_override("outline_size", 6)
-		rush_hint.add_theme_color_override("font_color", Color("ffce73"))
-		add_child(rush_hint)
-		rush_meter = ProgressBar.new()
-		rush_meter.show_percentage = false
-		rush_meter.size = Vector2(116, 7)
-		rush_meter.position = Vector2(46, 30)
-		rush_meter.value = 100
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = Color("ffb948")
-		rush_meter.add_theme_stylebox_override("fill", fill)
-		rush_hint.add_child(rush_meter)
+		get_parent().add_child(rush_hint)
 		_update_rush_hint()
+		# El pesado que conecta ya es el primer golpe del machacado.
+		_rush_strike(0)
 
 func _update_rush_hint() -> void:
-	rush_hint.global_position = execution_core.global_position - Vector2(104, 104)
-	var key := InputHints.binding("heavy_attack")
-	rush_hint.text = "¡MÁXIMO!" if rush_hits == RUSH_LIMIT else "¡PULSA %s!   ×%d" % [key, rush_hits + 1]
+	if not is_instance_valid(rush_hint) or not is_instance_valid(execution_core):
+		return
+	rush_hint.global_position = execution_core.global_position + Vector2(0, -96)
+	rush_hint.hits = rush_hits
+	rush_hint.limit = RUSH_LIMIT
 
 func _rush_tap() -> void:
-	if rush_hits >= RUSH_LIMIT or execution_elapsed < rush_next:
+	if rush_hits >= RUSH_LIMIT or execution_elapsed < rush_next or rush_lethal:
 		return
 	rush_hits += 1
 	rush_next = execution_elapsed + RUSH_INTERVAL
 	_update_rush_hint()
-	var side := 1 if rush_hits % 2 == 0 else -1
-	Fx.impact(get_parent(), execution_core.global_position + Vector2(side * 14, 0), Fx.SILVER, 1.1)
-	Sfx.play("hit_heavy", -2.0, 1.0 + rush_hits * 0.06)
+	if is_instance_valid(rush_hint):
+		rush_hint.pulse()
+	_rush_strike(rush_hits)
+
+# Cada golpe del machacado baja la vida al instante con un destello dorado. Si el golpe sería letal para un
+# enemigo normal, la secuencia se corta y ese golpe pasa a ser el remate.
+func _rush_strike(index: int) -> void:
+	if not is_instance_valid(execution_core):
+		return
+	var result: Dictionary = execution_core.rush_strike(self, index, RUSH_LIMIT)
+	var side := 1 if index % 2 == 0 else -1
+	var at: Vector2 = execution_core.global_position + Vector2(side * 14, randf_range(-10.0, 10.0))
+	Fx.impact(get_parent(), at, Fx.GOLD, 1.25 + 0.06 * index)
+	if int(result.get("damage", 0)) > 0:
+		Fx.text(get_parent(), at + Vector2(side * 26, -40), "−%d" % int(result.damage), Color(1.0, 0.86, 0.35))
+	Sfx.play("hit_heavy", -2.0, 1.0 + index * 0.05)
 	_camera_kick(0.13, 0.014)
+	if result.get("lethal", false):
+		# Corta el machacado: el giro termina enseguida y complete() lo ejecuta.
+		rush_lethal = true
+		if is_instance_valid(rush_hint):
+			rush_hint.dismiss()
+		rush_hint = null
 
 func _clear_rush() -> void:
 	if is_instance_valid(rush_hint):
-		rush_hint.queue_free()
+		rush_hint.dismiss()
 	rush_hint = null
-	rush_meter = null
 	rush_hits = -1
+	rush_lethal = false
 
 func _update_execution(delta: float) -> void:
 	if not is_instance_valid(execution_core) or not execution_core.claimed_by(self):
@@ -4791,15 +4823,19 @@ func _update_execution(delta: float) -> void:
 		return
 	execution_elapsed += delta
 	velocity = Vector2.ZERO
-	var duration := RUSH_DURATION if rush_hits >= 0 else execution_duration
+	var duration := RUSH_DURATION if rush_hits >= 0 and not rush_lethal else execution_duration
 	var progress := clampf(execution_elapsed / maxf(duration, 0.01), 0.0, 1.0)
-	if rush_hits >= 0:
-		rush_meter.value = 100.0 * (1.0 - progress)
+	if rush_hits >= 0 and not rush_lethal:
+		if is_instance_valid(rush_hint):
+			rush_hint.progress = progress
+			_update_rush_hint()
 		if not Input.is_action_pressed("heavy_attack"):
 			rush_armed = true
 		elif rush_armed and progress < 1.0 and Input.is_action_just_pressed("heavy_attack"):
 			rush_armed = false
 			_rush_tap()
+			if execution_core == null:
+				return
 	animated_sprite.rotation = execution_direction * TAU * smoothstep(0.0, 1.0, progress) * (2 if rush_hits >= 0 else 1)
 	_align_execution_beast()
 	mane_emitter.follow(animated_sprite, execution_direction, not dead, Ferocity.style_color())
@@ -4826,7 +4862,7 @@ func register_execution(boss: bool) -> int:
 func _finish_execution() -> void:
 	var core := execution_core
 	var boss: bool = core.boss
-	var final: bool = core.complete(self, rush_hits)
+	var final: bool = core.complete(self, rush_hits, rush_lethal)
 	_clear_rush()
 	z_index = execution_previous_z
 	execution_core = null

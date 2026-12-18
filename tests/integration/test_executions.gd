@@ -332,14 +332,15 @@ func _run() -> void:
 		player.current_health = 40
 		hit(boss, player.ATTACK_UPPERCUT)
 		await wait_execution()
-		check(boss.current_health == 78 and not boss.is_defeated() and not boss.ruby_core.broken and boss.ruby_core.cracks == 1, "crítico daña mucho, agrieta y deja el cristal intacto")
+		check(boss.current_health == 84 and not boss.is_defeated() and not boss.ruby_core.broken and boss.ruby_core.cracks == 1, "crítico daña mucho, agrieta y deja el cristal intacto")
 		check(player.current_health == 48 and boss.ruby_core.posture == 100.0, "absorbe esencia y restablece postura")
 		boss.ruby_core.register_parry(20)
 		boss.ruby_core.register_parry(21)
 		boss.ruby_core.register_parry(22)
 		await frames(155)
 		check(not boss.ruby_core.is_open() and boss.ruby_core.posture == 100.0, "perder la ventana también restablece postura")
-		boss.current_health = 10
+		# El golpe de entrada del machacado (16 %) basta para dejarlo a cero.
+		boss.current_health = 16
 		boss.ruby_core.register_parry(30)
 		boss.ruby_core.register_parry(31)
 		boss.ruby_core.register_parry(32)

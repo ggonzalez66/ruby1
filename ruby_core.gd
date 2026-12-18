@@ -260,30 +260,63 @@ func complete_wrath(by: Node, mouth: Vector2) -> bool:
 	position = original_position
 	return executed
 
-func complete(by: Node, rush_hits := -1) -> bool:
+# Machacado del crítico: el total máximo coincide con el crítico anterior (normal 4 + 2 × 6 = 16 de vida;
+# guardián 22 % + 3 % × 6 = 40 %), repartido entre el golpe de entrada (index 0) y cada pulsación.
+const RUSH_NORMAL_TOTAL := 16
+const RUSH_BOSS_TOTAL_PERCENT := 40.0
+const RUSH_OPENING_SHARE := 0.4
+var rush_dealt := 0
+
+# Aplica un golpe del machacado al instante. Devuelve {damage, lethal}: lethal = el golpe acabaría con un
+# enemigo normal, que entonces se ejecuta en el acto (complete con lethal).
+func rush_strike(by: Node, index: int, limit: int) -> Dictionary:
+	if not claimed_by(by) or not is_instance_valid(enemy):
+		return {"damage": 0, "lethal": false}
+	if index == 0:
+		rush_dealt = 0
+	var total: int = ceili(enemy.max_health * RUSH_BOSS_TOTAL_PERCENT / 100.0) if boss else RUSH_NORMAL_TOTAL
+	var opening: int = maxi(1, roundi(total * RUSH_OPENING_SHARE))
+	var damage: int = opening if index == 0 else ceili(float(total - opening) / maxi(limit, 1))
+	damage = clampi(damage, 0, maxi(total - rush_dealt, 0))
+	if damage <= 0:
+		return {"damage": 0, "lethal": false}
+	if not boss and enemy.current_health <= damage:
+		return {"damage": damage, "lethal": true}
+	rush_dealt += damage
+	# El núcleo está reclamado (los take_hit normales lo ignoran): se descuenta directamente.
+	enemy.current_health = maxi(enemy.current_health - damage, 0)
+	if enemy.has_method("_update_health_bar"):
+		enemy._update_health_bar()
+	if enemy.get("flash_timer") != null:
+		enemy.flash_timer = 0.08
+	return {"damage": damage, "lethal": false}
+
+func complete(by: Node, rush_hits := -1, rush_lethal := false) -> bool:
 	if not claimed_by(by):
 		return false
 	var center := global_position
 	z_index = 4
 	locked = false
 	claimant = null
-	if not boss and rush_hits >= 0:
-		var damage := 4 + 2 * rush_hits
-		if enemy.current_health > damage:
-			open_time = 0.0
-			enemy.take_hit(by.global_position, by.facing, damage)
-			Stats.add("ruby_criticals")
-			_impact_feedback(center)
-			_essence(by, center)
-			return false
+	if not boss and rush_hits >= 0 and not rush_lethal and enemy.current_health > 0:
+		# El daño ya entró golpe a golpe; aquí solo se cierra el crítico.
+		open_time = 0.0
+		enemy.take_hit(by.global_position, by.facing, 0)
+		Stats.add("ruby_criticals")
+		_impact_feedback(center)
+		_essence(by, center)
+		return false
 	if boss and not final_open:
 		# El crítico puede dejarlo a cero, pero exige OTRO heavy para romper el núcleo.
 		cracks += 1
 		open_time = 0.0
 		posture = POSTURE_MAX
 		parried_attacks.clear()
-		var percent := 22 + 3 * maxi(0, rush_hits)
-		enemy.take_hit(by.global_position, by.facing, maxi(1, ceili(enemy.max_health * percent / 100.0)), false)
+		if rush_hits < 0:
+			# Remate convencional sin machacado (Wrath u otros caminos): el crítico de siempre.
+			enemy.take_hit(by.global_position, by.facing, maxi(1, ceili(enemy.max_health * 22 / 100.0)), false)
+		elif enemy.current_health <= 0:
+			enter_final_open()
 		if not final_open:
 			enemy._on_reset()
 		Stats.add("ruby_criticals")
