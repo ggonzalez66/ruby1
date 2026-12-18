@@ -503,6 +503,8 @@ var attack_timer := 0.0
 var attack_cooldown_timer := 0.0
 var ground_heavy_cooldown_timer := 0.0
 var dash_timer := 0.0
+# Respiradero de vapor: ventana breve tras el chorro en la que los movimientos pegados al suelo no anulan la subida.
+var vent_lift_timer := 0.0
 var dash_cooldown_timer := 0.0
 var dash_direction := 1
 var is_sprinting := false
@@ -1568,6 +1570,7 @@ func _update_timers(delta: float) -> void:
 		if attack_timer == 0.0:
 			_end_attack()
 
+	vent_lift_timer = max(vent_lift_timer - delta, 0.0)
 	if dash_timer > 0.0:
 		dash_timer = max(dash_timer - delta, 0.0)
 		if dash_timer == 0.0:
@@ -3175,8 +3178,8 @@ func _apply_sprint_movement(move_input: float, delta: float) -> void:
 		_apply_gravity(delta)
 		return
 
-	if not is_on_floor():
-		# En el aire corriendo (p. ej. tras rebotar con el heavy) se conserva el impulso
+	if not is_on_floor() or is_vent_lifting():
+		# En el aire corriendo (p. ej. tras rebotar con el heavy o lanzada por el vapor) se conserva el impulso
 		# hacia delante y se puede usar el salto aéreo.
 		if not _carrying_uppercut_speed() or velocity.x * sprint_direction < sprint_speed:
 			velocity.x = sprint_direction * (sprint_speed + (execution_air_exit_boost if execution_air_boost_active else 0.0))
@@ -3213,6 +3216,32 @@ func _consume_sprint_air_jump() -> void:
 		_update_facing_visual()
 		velocity.x = sprint_direction * sprint_speed
 	_perform_frontflip()
+
+# Respiradero de vapor (factory_hazard.gd): lanza hacia arriba caminando, corriendo, en el aire o en
+# mitad del combo ligero. El dash (y las embestidas de carga en el suelo) lo atraviesan sin activarlo:
+# así se puede elegir pasar de largo y tomar otra ruta. Devuelve true si la lanzó.
+func vent_launch(speed: float) -> bool:
+	if dead or dash_timer > 0.0 or mantle_active or execution_core != null or pinned_by != null:
+		return false
+	if attack_mode == ATTACK_GROUND_CHARGED or attack_mode == ATTACK_HEAVY_GROUND or attack_mode == ATTACK_LIGHT_CHARGED_AIR:
+		return false
+	if wrath != null and wrath.controls_movement():
+		return false
+	# Lo que solo tiene sentido en el suelo se cancela: la sentadilla del salto largo y el giro en carrera.
+	long_jump_squat_timer = 0.0
+	sprint_turn_timer = 0.0
+	sprint_turn_direction = 0
+	velocity.y = -speed
+	vent_lift_timer = 0.15
+	ground_hop_rising = false
+	jump_cut_available = false
+	coyote_timer = 0.0
+	air_jumps_remaining = max_air_jumps
+	air_uppercut_available = true
+	return true
+
+func is_vent_lifting() -> bool:
+	return vent_lift_timer > 0.0 and velocity.y < 0.0
 
 func _sprint_held() -> bool:
 	return Input.is_action_pressed("dash") and (wrath == null or not wrath.held_sprint)

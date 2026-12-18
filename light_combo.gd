@@ -162,7 +162,7 @@ func apply_movement(delta: float, horizontal: float) -> void:
 		player.velocity.x = move_toward(player.velocity.x, horizontal * player.max_speed * 0.45, player.ground_acceleration * delta)
 	if phase == Phase.ACTIVE and move.kind != "claw" and horizontal * player.facing >= 0.0:
 		player.velocity.x = player.facing * maxf(player.velocity.x * player.facing, KICK_ADVANCE)
-	if player.is_on_floor():
+	if player.is_on_floor() and not player.is_vent_lifting():
 		player.velocity.y = 0.0
 	elif air_stall:
 		# Suspendida: sin subir más (el impulso que quede se frena con la gravedad normal) y cayendo muy lento.

@@ -3,7 +3,8 @@ extends Area2D
 # Piezas de la fábrica para las etapas de speedrun: la movilidad tiene desafío sin llenar la sala de
 # enemigos. Solo afectan a Viridy (no a los enemigos).
 #   steam   · respiradero de vapor: NO daña. Al tocarlo suelta un chorro que lanza a Viridy hacia arriba
-#             (y le devuelve el salto aéreo): es un elemento de plataformeo, no un peligro.
+#             (y le devuelve el salto aéreo): es un elemento de plataformeo, no un peligro. Funciona
+#             caminando o corriendo; el dash lo atraviesa sin activarlo (ruta alternativa).
 #   laser   · barrera eléctrica entre dos postes que se enciende y se apaga.
 #   crusher · prensa que cae de golpe sobre su franja y vuelve a subir. Encima de la cabeza tiene una
 #             plataforma atravesable para subirse y dejarse llevar.
@@ -47,6 +48,8 @@ var saw_x := 0.0
 var saw_dir := 1.0
 var saw_deflected := false
 var parry_lock := 0.0
+# Vapor: cuerpos que entraron en dash y siguen encima; no se lanzan hasta salir de la boca del respiradero.
+var dash_passers: Array[Node2D] = []
 # Prensa: plataforma de la cabeza.
 var top_platform: AnimatableBody2D
 
@@ -161,14 +164,23 @@ func _physics_process(delta: float) -> void:
 	elif kind == "crusher" and is_instance_valid(top_platform):
 		top_platform.position = Vector2(0, crusher_head_top())
 	_update_shape()
+	if kind == "steam":
+		_update_dash_passers()
 	if shape.disabled or hit_cooldown > 0.0:
 		return
 	for body in get_overlapping_bodies():
 		if not body.is_in_group(&"player") or body.get("dead"):
 			continue
 		if kind == "steam":
-			_launch(body)
-			return
+			if dash_passers.has(body):
+				continue
+			if body.get("dash_timer") != null and body.dash_timer > 0.0:
+				# Entró en dash: lo atraviesa entero aunque el dash termine encima.
+				dash_passers.append(body)
+				continue
+			if _launch(body):
+				return
+			continue
 		if not body.has_method("take_damage"):
 			continue
 		hit_cooldown = 0.5
@@ -177,18 +189,24 @@ func _physics_process(delta: float) -> void:
 			from = Vector2(body.global_position.x, body.global_position.y - 80.0)
 		body.take_damage(damage, from)
 
-func _launch(body: Node2D) -> void:
+func _update_dash_passers() -> void:
+	if dash_passers.is_empty():
+		return
+	var inside := get_overlapping_bodies()
+	dash_passers = dash_passers.filter(func(b): return is_instance_valid(b) and inside.has(b))
+
+func _launch(body: Node2D) -> bool:
+	# Viridy decide si el chorro la lanza (el dash lo atraviesa); el resto de cuerpos solo sube.
+	if body.has_method("vent_launch"):
+		if not body.vent_launch(launch_speed):
+			return false
+	else:
+		body.velocity.y = -launch_speed
 	hit_cooldown = STEAM_COOLDOWN
 	burst_left = STEAM_BURST
-	body.velocity.y = -launch_speed
-	if body.get("air_jumps_remaining") != null:
-		body.air_jumps_remaining = body.max_air_jumps
-	if body.get("air_uppercut_available") != null:
-		body.air_uppercut_available = true
-	if body.get("coyote_timer") != null:
-		body.coyote_timer = 0.0
 	Sfx.play("boss_dash", -6.0, 1.6)
 	Fx.dust(get_parent(), global_position + Vector2(0, -20), Vector2.UP, 6, 1.2)
+	return true
 
 func _move_saw(delta: float) -> void:
 	var half := travel * 0.5
