@@ -29,14 +29,14 @@ position = Vector2(-30, -620)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(60, 1960)
-style = 5
+style = 4
 
 [node name="BoundaryRight" type="StaticBody2D" parent="."]
 position = Vector2(3830, -620)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(60, 1960)
-style = 5
+style = 4
 
 [node name="BoundaryTop" type="StaticBody2D" parent="."]
 position = Vector2(1900, -1630)
@@ -63,40 +63,118 @@ theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 34
 text = "LA FÁBRICA · EL GUARDIÁN"
 
+[node name="DeckLeft" type="StaticBody2D" parent="."]
+position = Vector2(693, -440)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(614, 40)
+style = 5
+
+[node name="DeckRight" type="StaticBody2D" parent="."]
+position = Vector2(3107, -440)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(614, 40)
+style = 5
+
+[node name="ShaftPillarLeft" type="StaticBody2D" parent="."]
+position = Vector2(366, -305)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 310)
+style = 4
+
+[node name="ShaftPillarRight" type="StaticBody2D" parent="."]
+position = Vector2(3434, -305)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 310)
+style = 4
+
 [node name="PlatLowL" type="StaticBody2D" parent="."]
-position = Vector2(910, -180)
+position = Vector2(1260, -190)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(220, 20)
 style = 5
-
-[node name="PlatMidL" type="StaticBody2D" parent="."]
-position = Vector2(1460, -340)
-collision_layer = 2
-script = ExtResource("13_platform")
-size = Vector2(220, 20)
-style = 5
-
-[node name="PlatTop" type="StaticBody2D" parent="."]
-position = Vector2(1920, -510)
-collision_layer = 2
-script = ExtResource("13_platform")
-size = Vector2(240, 20)
-style = 5
-
-[node name="PlatMidR" type="StaticBody2D" parent="."]
-position = Vector2(2410, -340)
-collision_layer = 2
-script = ExtResource("13_platform")
-size = Vector2(220, 20)
-style = 5
+one_way = true
 
 [node name="PlatLowR" type="StaticBody2D" parent="."]
-position = Vector2(2960, -180)
+position = Vector2(2540, -190)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(220, 20)
 style = 5
+one_way = true
+
+[node name="PlatMid" type="StaticBody2D" parent="."]
+position = Vector2(1900, -320)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(400, 20)
+style = 5
+one_way = true
+
+[node name="Bridge" type="StaticBody2D" parent="."]
+position = Vector2(1900, -880)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(1100, 40)
+style = 5
+
+[node name="BridgePillarL" type="StaticBody2D" parent="."]
+position = Vector2(1370, -710)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 300)
+style = 4
+
+[node name="BridgePillarR" type="StaticBody2D" parent="."]
+position = Vector2(2430, -710)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 300)
+style = 4
+
+[node name="BridgeStepL" type="StaticBody2D" parent="."]
+position = Vector2(1150, -670)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(220, 20)
+style = 5
+one_way = true
+
+[node name="BridgeStepR" type="StaticBody2D" parent="."]
+position = Vector2(2650, -670)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(220, 20)
+style = 5
+one_way = true
+
+[node name="PerchGround" type="Marker2D" parent="."]
+position = Vector2(1900, 0)
+metadata/boss_perch = true
+metadata/min_x = 300
+metadata/max_x = 3600
+
+[node name="PerchDeckLeft" type="Marker2D" parent="."]
+position = Vector2(700, -460)
+metadata/boss_perch = true
+metadata/min_x = 440
+metadata/max_x = 960
+
+[node name="PerchDeckRight" type="Marker2D" parent="."]
+position = Vector2(3100, -460)
+metadata/boss_perch = true
+metadata/min_x = 2840
+metadata/max_x = 3360
+
+[node name="PerchBridge" type="Marker2D" parent="."]
+position = Vector2(1900, -900)
+metadata/boss_perch = true
+metadata/min_x = 1450
+metadata/max_x = 2350
 
 [node name="BossSpawner" type="Node2D" parent="."]
 script = ExtResource("10_spawner")

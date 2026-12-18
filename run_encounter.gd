@@ -3,9 +3,12 @@ extends "res://gauntlet_director.gd"
 # Director de un territorio de combate de la run (RunState). Reutiliza el del Gauntlet: enemigos con
 # sigilo, escalado de vida/postura/elementos (round_number = profundidad de la run), Enfoque, aliados,
 # guardianes y menú de mejoras. Cada enfrentamiento tiene tres fases, una escena cada una:
-#   1. OUTDOOR · afueras de la fábrica: al caer todos los enemigos se abre la puerta.
-#   2. INDOOR · dentro, varios pisos: al limpiarlos se abre la puerta del guardián.
+#   1. OUTDOOR · afueras de la fábrica: al destruir los extractores de rubí activos se abre la puerta.
+#   2. INDOOR · dentro, varios pisos: igual, la puerta del guardián se abre al destruir los extractores.
 #   3. BOSS · la sala del guardián: al vencerlo, una mejora gratis y el portal de vuelta al mapa.
+# Speedrun: en las fases 1 y 2 no hace falta matar a nadie. Los extractores (extractor.gd) están en
+# recintos con compuerta rompible (breakable_gate.gd); la semilla de la run elige qué puestos están activos
+# y cuántos (más con la profundidad), así que hay que buscarlos.
 # TOWER es la Torre del final: los tres guardianes juntos y, al vencerlos, el sol que absorbe a Viridy
 # (ruby_crystal.gd → RunState.go_to_parkour).
 # Los enemigos salen de los Marker2D hijos de "spawns_path": metadata "kind" (tipo) y "min_depth" (desde
@@ -34,6 +37,9 @@ const STAGE_NAMES := ["FÁBRICA · AFUERAS", "FÁBRICA · DENTRO", "FÁBRICA · 
 
 var cleared := false
 var exit_door: Node
+# Extractores activos de esta etapa (vacío en jefes y en salas sin puestos: entonces vale limpiar enemigos).
+var extractors: Array = []
+var extractors_total := 0
 var sun: Node2D
 var standalone := false
 # La Torre: tras el trío llega la araña; el sol aparece al vencerla.
@@ -52,6 +58,7 @@ func _ready() -> void:
 	_build_banner()
 	if layout_variants:
 		_vary_layout()
+	_setup_extractors()
 	stealth = STEALTH_SCRIPT.new()
 	add_child(stealth)
 	var bush_points: Array = _markers().filter(func(marker): return marker.get_meta(&"kind", "") == "bush").map(func(marker): return marker.global_position)
@@ -77,6 +84,57 @@ func _vary_layout() -> void:
 		if randf() < CAMERA_SKIP_CHANCE:
 			cameras[index].remove_from_group(&"security_cameras")
 			cameras[index].queue_free()
+
+# Cuántos extractores hay que destruir según la profundidad de la run: 1, 2, 2, 3, 3, 4...
+static func extractors_for_depth(depth_value: int, slots: int) -> int:
+	var wanted := 1 + int((maxi(depth_value, 1)) / 2)
+	# Siempre queda al menos un puesto vacío: hay que buscar.
+	return clampi(wanted, 1, maxi(slots - 1, 1))
+
+func _setup_extractors() -> void:
+	var slots: Array = get_parent().get_children().filter(func(node): return node.is_in_group(&"extractors"))
+	if slots.is_empty() or stage in [Stage.BOSS, Stage.TOWER]:
+		return
+	var rng := RandomNumberGenerator.new()
+	if RunState.active:
+		rng.seed = hash([RunState.map_seed, RunState.current, int(stage), RunState.fights_cleared])
+	elif layout_variants:
+		rng.randomize()
+	else:
+		rng.seed = 7
+	var order: Array = slots.duplicate()
+	for index in range(order.size() - 1, 0, -1):
+		var other := rng.randi_range(0, index)
+		var held = order[index]
+		order[index] = order[other]
+		order[other] = held
+	var count := extractors_for_depth(round_number, slots.size())
+	var chosen: Array = order.slice(0, count)
+	# Con dos o más, al menos uno está en una ruta arriesgada (hazards): la ruta segura nunca basta sola.
+	if count >= 2 and not chosen.any(func(slot): return slot.get_meta(&"route", "") == "risk"):
+		for slot in order.slice(count):
+			if slot.get_meta(&"route", "") == "risk":
+				chosen[chosen.size() - 1] = slot
+				break
+	for slot in slots:
+		slot.set_active(slot in chosen)
+		if slot in chosen:
+			slot.destroyed.connect(_on_extractor_destroyed)
+	extractors = chosen
+	extractors_total = chosen.size()
+
+func objective_mode() -> bool:
+	return extractors_total > 0
+
+func remaining_extractors() -> int:
+	return extractors.filter(func(slot): return is_instance_valid(slot) and slot.is_active()).size()
+
+func _on_extractor_destroyed(_slot: Node) -> void:
+	if cleared:
+		return
+	var left := remaining_extractors()
+	if left > 0:
+		_show_banner("EXTRACTOR DESTRUIDO · QUEDAN %d" % left, Color(1.0, 0.45, 0.5))
 
 func _exit_tree() -> void:
 	if standalone:
@@ -104,7 +162,7 @@ func _start_wave() -> void:
 		return
 	var heading: String = STAGE_NAMES[stage]
 	var tint := Color(1.0, 0.9, 0.55)
-	var row := RunState.current.y if RunState.active else 0
+	var row := RunState.zone(RunState.current.y) if RunState.active else 0
 	if row in range(1, 6):
 		tint = RunState.DISTRICT_COLORS[row]
 		if stage == Stage.OUTDOOR:
@@ -121,6 +179,11 @@ func _start_wave() -> void:
 		else:
 			get_parent().get_node("FactoryDecor").self_modulate = Color.WHITE.lerp(tint, 0.28)
 	_show_banner(heading, tint)
+	if objective_mode():
+		var goal := "DESTRUYE %d EXTRACTOR%s DE RUBÍ" % [extractors_total, "" if extractors_total == 1 else "ES"]
+		get_tree().create_timer(1.7, false).timeout.connect(func():
+			if not cleared and is_instance_valid(banner):
+				_show_banner(goal, Color(1.0, 0.5, 0.55)))
 	var specialist := false
 	for marker in _markers():
 		var kind: String = marker.get_meta(&"kind", "")
@@ -170,7 +233,7 @@ func _physics_process(delta: float) -> void:
 	if phase == Phase.WAVE:
 		spawn_grace_left = maxf(spawn_grace_left - delta, 0.0)
 		_call_down_stragglers()
-		if not cleared and _alive_enemies() == 0:
+		if not cleared and (remaining_extractors() == 0 if objective_mode() else _alive_enemies() == 0):
 			_on_area_cleared()
 		return
 	super(delta)
@@ -274,7 +337,10 @@ func _update_counter() -> void:
 		text += "  ·  ENFRENTAMIENTO %d" % round_number
 	match phase:
 		Phase.WAVE:
-			text += "  ·  ENEMIGOS: %d" % _alive_enemies()
+			if objective_mode():
+				text += "  ·  EXTRACTORES: %d/%d" % [extractors_total - remaining_extractors(), extractors_total]
+			else:
+				text += "  ·  ENEMIGOS: %d" % _alive_enemies()
 		Phase.BOSS_INTRO:
 			text += "  ·  GUARDIÁN EN CAMINO"
 		Phase.BOSS:

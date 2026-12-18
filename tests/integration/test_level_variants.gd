@@ -127,7 +127,7 @@ func water() -> void:
 	var bubbles: Array = current_scene.get_children().filter(func(n): return String(n.name).begins_with("PixelFx_bubbles"))
 	check(not bubbles.is_empty(), "deja burbujas al moverse")
 	release()
-	p.global_position = Vector2(2600, -2)
+	p.global_position = Vector2(zone.global_position.x + zone.size.x * 0.5 + 400.0, -2)
 	await frames(6)
 	check(not p.in_water and is_equal_approx(p.max_speed, walk) and is_equal_approx(p.jump_velocity, jump), "al salir todo vuelve a la normalidad")
 

@@ -42,11 +42,16 @@ const TYPE_NAMES := {
 }
 # Filas del panal de abajo (inicio) hacia arriba: [primera columna, última columna] en coordenadas
 # "odd-r" (las filas impares van media casilla a la derecha).
-const ROWS := [[3, 3], [2, 4], [1, 5], [0, 6], [0, 6], [1, 5]]
+# Con el rework de speedrun la run es más larga: ocho filas de paneles entre el Árbol y la Torre.
+const ROWS := [[3, 3], [2, 4], [1, 5], [0, 6], [0, 6], [0, 6], [0, 6], [1, 5]]
 # La Torre se alcanza desde estas columnas de la última fila.
 const TOWER_COLUMNS := [2, 3, 4]
-const TOWER_CELL := Vector2i(3, 6)
-const CITY_ROW := 4
+const TOWER_CELL := Vector2i(3, 8)
+# Distrito (índice de DISTRICTS) de cada fila; la Torre es el último.
+const ZONE_OF_ROW := [0, 1, 1, 2, 3, 4, 4, 5, 6]
+# Primera fila dentro de la Ciudad Negra y su distrito.
+const CITY_ROW := 5
+const CITY_ZONE := 4
 const SPECIALISTS := ["", "", "stinger", "hound", "shield", "restorer"]
 const TACTICS := ["", "Dos parries cargan un hechizo.", "Aguijón: corta su embestida.",
 	"Sabueso: usa parry, no bloqueo.", "Escudero: ataca por detrás.", "Reparador: derríbalo primero."]
@@ -209,8 +214,11 @@ func enter(cell: Vector2i) -> bool:
 func inside_city(cell: Vector2i) -> bool:
 	return cell.y >= CITY_ROW
 
+func zone(row: int) -> int:
+	return ZONE_OF_ROW[clampi(row, 0, ZONE_OF_ROW.size() - 1)]
+
 func district(cell: Vector2i) -> String:
-	return DISTRICTS[cell.y]
+	return DISTRICTS[zone(cell.y)]
 
 func depth() -> int:
 	# Dificultad de los enfrentamientos: 1 en el primero y sube con cada uno superado.

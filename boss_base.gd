@@ -33,6 +33,20 @@ var combat_started := false
 var defeated := false
 var was_warning := false
 
+# Teletransporte entre los pisos de la arena (Marker2D con metadata boss_perch, ver generate_run_stages.py):
+# al cruzar umbrales de vida, si Viridy se queda mucho en otro piso o tras un rato en el mismo sitio.
+const TELEPORT_HEALTH_STEPS := [0.66, 0.33]
+const TELEPORT_IDLE_INTERVAL := 16.0
+const TELEPORT_SPLIT_TIME := 5.0
+const TELEPORT_COOLDOWN := 4.0
+var teleport_steps_done := 0
+var teleport_clock := 0.0
+var split_clock := 0.0
+var teleport_pending := false
+var teleport_cooldown := 0.0
+var home_range := Vector2.ZERO
+var perch_index := -1
+
 var visual: Node2D
 var warning_label: Label
 var flash_polys: Array = []
@@ -102,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group(&"player") as Node2D
 	if not combat_started and (_player_engaged(player) or _ally_in_combat()):
 		combat_started = true
+	_update_teleport(delta, player)
 	_boss_process(delta, player)
 
 # ---------- Para sobrescribir
@@ -238,6 +253,14 @@ func reset_dummy() -> void:
 		ruby_core.reset_core()
 	parry_serial += 1
 	position = spawn_position
+	if home_range != Vector2.ZERO:
+		min_x = home_range.x
+		max_x = home_range.y
+	teleport_steps_done = 0
+	teleport_clock = 0.0
+	split_clock = 0.0
+	teleport_pending = false
+	perch_index = -1
 	current_health = max_health
 	defeated = false
 	combat_started = false
@@ -249,6 +272,84 @@ func reset_dummy() -> void:
 	set_deferred("monitorable", true)
 	_update_health_bar()
 	_on_reset()
+
+# ---------- Teletransporte entre pisos
+
+func perches() -> Array:
+	var holder := get_tree().current_scene if is_inside_tree() else null
+	if holder == null:
+		return []
+	return holder.get_children().filter(func(node): return node is Marker2D and node.has_meta(&"boss_perch"))
+
+func _teleport_allowed() -> bool:
+	# Solo entre ataques: en reposo, sin aviso en curso y con el núcleo cerrado.
+	if is_warning() or ruby_core.holds_actor() or ruby_core.is_open() or ruby_core.final_open or ruby_core.locked:
+		return false
+	var current_state = get("state")
+	return current_state == null or int(current_state) == 0
+
+func _update_teleport(delta: float, player: Node2D) -> void:
+	if not combat_started or defeated:
+		return
+	var options := perches()
+	if options.size() < 2:
+		return
+	teleport_cooldown = maxf(teleport_cooldown - delta, 0.0)
+	teleport_clock += delta
+	var ratio := float(current_health) / maxf(float(max_health), 1.0)
+	if teleport_steps_done < TELEPORT_HEALTH_STEPS.size() and ratio <= TELEPORT_HEALTH_STEPS[teleport_steps_done]:
+		teleport_steps_done += 1
+		teleport_pending = true
+	if player != null and absf(player.global_position.y - global_position.y) > 220.0:
+		split_clock += delta
+	else:
+		split_clock = 0.0
+	if split_clock >= TELEPORT_SPLIT_TIME or teleport_clock >= TELEPORT_IDLE_INTERVAL:
+		teleport_pending = true
+	if teleport_pending and teleport_cooldown <= 0.0 and _teleport_allowed():
+		teleport_to_perch(player)
+
+func teleport_to_perch(player: Node2D, forced_index := -1) -> bool:
+	var options := perches()
+	if options.is_empty():
+		return false
+	if home_range == Vector2.ZERO:
+		home_range = Vector2(min_x, max_x)
+	var index := forced_index
+	if index < 0:
+		var candidates: Array = range(options.size()).filter(func(i): return i != perch_index and absf(options[i].global_position.y - global_position.y) > 40.0)
+		if candidates.is_empty():
+			candidates = range(options.size()).filter(func(i): return i != perch_index)
+		if candidates.is_empty():
+			return false
+		# Si Viridy se quedó en otro piso, va a buscarla; si no, cambia el escenario de la pelea.
+		if player != null and split_clock >= TELEPORT_SPLIT_TIME:
+			candidates.sort_custom(func(a, b): return absf(options[a].global_position.y - player.global_position.y) < absf(options[b].global_position.y - player.global_position.y))
+		else:
+			candidates.shuffle()
+		index = candidates[0]
+	var target: Marker2D = options[index]
+	var low := float(target.get_meta(&"min_x", target.global_position.x - 200.0))
+	var high := float(target.get_meta(&"max_x", target.global_position.x + 200.0))
+	var x := target.global_position.x
+	if player != null and absf(player.global_position.y - target.global_position.y) < 120.0:
+		# En el mismo piso que Viridy, aparece en el extremo opuesto para avisar antes de atacar.
+		x = low + 60.0 if player.global_position.x > (low + high) * 0.5 else high - 60.0
+	var parent := get_parent()
+	Fx.warp_in(parent, global_position + impact_offset, _shine_color())
+	Sfx.play("boss_dash", 0.0, 0.7)
+	global_position = Vector2(clampf(x, low, high), target.global_position.y)
+	min_x = low
+	max_x = high
+	perch_index = index
+	Fx.warp_in(parent, global_position + impact_offset, _shine_color())
+	Fx.text(parent, global_position + Vector2(0, -body_size.y - 70), "¡SE TELETRANSPORTA!", Color(1.0, 0.7, 0.4))
+	_face(player)
+	teleport_pending = false
+	teleport_clock = 0.0
+	split_clock = 0.0
+	teleport_cooldown = TELEPORT_COOLDOWN
+	return true
 
 func _update_health_bar() -> void:
 	if is_instance_valid(ruby_core):

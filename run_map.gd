@@ -8,7 +8,7 @@ extends Node2D
 
 const IDLE_SHEET: Texture2D = preload("res://assets/sprites/player/viridy/viridy_idle.png")
 const IDLE_REGION := Rect2(0, 0, 543, 616)
-const RADIUS := 36.0
+const RADIUS := 31.0
 const BACKGROUND_TOP := Color("261324")
 const BACKGROUND_BOTTOM := Color(0.12, 0.2, 0.13)
 const TITLE_COLOR := Color(1.0, 0.86, 0.5)
@@ -71,7 +71,7 @@ func _layout() -> void:
 
 func cell_position(cell: Vector2i) -> Vector2:
 	if cell == RunState.TOWER_CELL:
-		return origin + Vector2(hex_width * 3.5, -RADIUS * 9.9)
+		return origin + Vector2(hex_width * 3.5, -RADIUS * (1.5 * RunState.ROWS.size() + 0.9))
 	return origin + Vector2(hex_width * (cell.x + 0.5 * (cell.y % 2)), -RADIUS * 1.5 * cell.y)
 
 func _process(delta: float) -> void:
@@ -164,7 +164,7 @@ func _draw_cell(cell: Vector2i) -> void:
 	var available: bool = cell in moves
 	var fill: Color = TYPE_COLORS.get(kind, Color.GRAY)
 	if kind == "fight":
-		fill = RunState.DISTRICT_COLORS[cell.y].darkened(0.54)
+		fill = RunState.DISTRICT_COLORS[RunState.zone(cell.y)].darkened(0.54)
 	if visited:
 		fill = fill.lerp(VISITED_TINT, 0.65)
 	elif not available:
@@ -305,7 +305,7 @@ func _build_ui() -> void:
 	legend_column.add_child(_label("RUTA A LA TORRE", 15, TITLE_COLOR))
 	for index in range(5, 0, -1):
 		legend_column.add_child(_label(RunState.DISTRICTS[index], 15, RunState.DISTRICT_COLORS[index]))
-		if index == RunState.CITY_ROW:
+		if index == RunState.CITY_ZONE:
 			legend_column.add_child(_label("━━  CIUDAD NEGRA  ▲", 14, Color("ff8a63")))
 	# Estado de la run (derecha).
 	var status := _panel(Control.PRESET_CENTER_RIGHT, Vector2(-268, -150))
@@ -360,14 +360,14 @@ func _refresh_ui() -> void:
 		var kind: String = RunState.cell_type(selected)
 		var text: String = RunState.TYPE_NAMES.get(kind, kind)
 		if kind == "fight":
-			text = "Fábrica · Combate %d\n%s" % [RunState.depth(), RunState.TACTICS[selected.y]]
+			text = "Fábrica · Combate %d\n%s" % [RunState.depth(), RunState.TACTICS[RunState.zone(selected.y)]]
 		elif kind == "tower":
 			text += " · los tres guardianes"
 		var region := RunState.district(selected)
 		if RunState.inside_city(selected):
 			region = ("Ciudad Negra" if RunState.inside_city(RunState.current) else "Cruzar a Ciudad Negra") + "\n" + region
 		selection_label.text = region + "\n" + text
-		selection_label.add_theme_color_override("font_color", RunState.DISTRICT_COLORS[selected.y])
+		selection_label.add_theme_color_override("font_color", RunState.DISTRICT_COLORS[RunState.zone(selected.y)])
 	_refresh_hint()
 
 func _refresh_hint() -> void:

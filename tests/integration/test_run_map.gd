@@ -32,6 +32,12 @@ func wait_scene(path: String, limit := 120) -> bool:
 func player() -> CharacterBody2D:
 	return get_first_node_in_group(&"player")
 
+func destroy_extractors(director: Node) -> void:
+	for slot in director.extractors:
+		if is_instance_valid(slot):
+			slot.take_hit(Vector2.ZERO, 1, 999)
+	await frames(4)
+
 func kill_wave(director: Node) -> void:
 	for _round in range(6):
 		for enemy in director.enemies:
@@ -63,7 +69,7 @@ func _run() -> void:
 	var counts := {}
 	for cell in state.cells:
 		counts[state.cells[cell]] = counts.get(state.cells[cell], 0) + 1
-	check(state.cells.size() == 28 and state.cells[Vector2i(3, 0)] == "start", "28 hexágonos con el inicio abajo (%s)" % [counts])
+	check(state.cells.size() == 42 and state.cells[Vector2i(3, 0)] == "start", "42 hexágonos (ocho filas) con el inicio abajo (%s)" % [counts])
 	check(state.cells.keys().filter(func(c): return c.y == 1).all(func(c): return state.cells[c] == "fight"), "la primera fila son enfrentamientos")
 	var rows_ok := true
 	for row in range(2, state.ROWS.size()):
@@ -102,7 +108,7 @@ func _run() -> void:
 			steps += 1
 		longest = maxi(longest, steps)
 	check(stuck == 0 and went_down == 0, "200 runs al azar llegan a la Torre sin callejones ni bajar (atascos %d)" % stuck)
-	check(longest <= 20, "el recorrido más largo es de %d hexágonos" % longest)
+	check(longest <= 30, "el recorrido más largo es de %d hexágonos" % longest)
 	state.abort_run()
 
 	print("== Menú y Árbol Madre")
@@ -142,7 +148,15 @@ func _run() -> void:
 	check(current_scene.scene_file_path == "res://factory_outdoor.tscn", "con la puerta cerrada no se entra")
 	await kill_wave(director)
 	await frames(80)
-	check(not door.locked and door.is_open(), "sin enemigos la puerta se abre")
+	check(door.locked, "matar a todos ya no abre la puerta: el objetivo son los extractores")
+	check(director.extractors_total == 1 and director.counter_label.text.contains("EXTRACTORES: 0/1"), "un extractor activo en el primer enfrentamiento · %s" % director.counter_label.text)
+	var inactive: Array = get_nodes_in_group(&"extractors").filter(func(e): return not e.active)
+	check(inactive.size() >= 1, "quedan puestos vacíos para buscar (%d)" % inactive.size())
+	var rubies_start: int = upgrades.rubies
+	await destroy_extractors(director)
+	await frames(80)
+	check(upgrades.rubies > rubies_start, "romper el extractor da rubíes (%d)" % upgrades.rubies)
+	check(not door.locked and door.is_open(), "sin extractores activos la puerta se abre")
 	player().global_position = door.global_position + Vector2(0, -4)
 
 	print("== Fase 2, dentro")
@@ -150,11 +164,11 @@ func _run() -> void:
 	check(player().current_health == hurt_health, "la vida se conserva entre fases (%d)" % player().current_health)
 	director = get_first_node_in_group(&"gauntlet_director")
 	var boss_door: Node = current_scene.get_node("BossDoor")
-	check(director.stage == director.Stage.INDOOR and director.enemies.size() == 8, "8 enemigos en tres pisos (%d)" % director.enemies.size())
-	check(boss_door.global_position.y < -800.0 and boss_door.global_position.x > 3000.0, "la puerta del guardián está arriba a la derecha")
-	await kill_wave(director)
+	check(director.stage == director.Stage.INDOOR and director.enemies.size() == 6, "6 enemigos en cuatro pisos (%d)" % director.enemies.size())
+	check(boss_door.global_position.y < -1200.0 and boss_door.global_position.x > 6000.0, "la puerta del guardián está arriba a la derecha")
+	await destroy_extractors(director)
 	await frames(80)
-	check(boss_door.is_open(), "al limpiar se abre la puerta del guardián")
+	check(boss_door.is_open(), "al romper los extractores se abre la puerta del guardián, con los enemigos vivos")
 	player().global_position = boss_door.global_position + Vector2(0, -4)
 
 	print("== Fase 3, el guardián")

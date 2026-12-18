@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Genera las escenas de combate de la run del mapa (RunState):
 
-  factory_outdoor.tscn  Fase 1 · afueras de la fábrica: reja, fachada y la puerta (se abre al limpiar).
-  factory_outdoor_b/c   Variantes de las afueras: el canal inundado y el patio de carga.
-  factory_indoor.tscn   Fase 2 · dentro: tres pisos con enemigos y la puerta del guardián arriba a la derecha.
-  factory_indoor_b/c    Variantes de dentro: el sótano inundado y la línea de montaje.
+  factory_outdoor[_b.._f].tscn  Fase 1 · afueras (9200 px): ruta alta rápida con peligros, ruta baja segura,
+                                recintos de extracción con compuertas rompibles; la puerta se abre al romper
+                                los extractores activos.
+  factory_indoor[_b.._f].tscn   Fase 2 · dentro (6800 px, cuatro pisos): escaleras, pozos de walljump,
+                                prensas, sierras, láseres y recintos; la puerta del guardián arriba.
   factory_boss.tscn     Fase 3 · la sala del guardián: uno que aún no se venció en la run; mejora gratis.
   tower_finale.tscn     La Torre: los tres guardianes juntos y, al vencerlos, el sol.
 
@@ -21,11 +22,50 @@ import level_kit
 FLOOR = 440
 
 
+AIR_KINDS = ("flyer", "stinger", "restorer", "bush", "hawk")
+
+
+def snap_spawn(spawn, surfaces, solids):
+    kind, x, y = spawn[:3]
+    if kind in AIR_KINDS:
+        return spawn
+
+    def standable(px, py):
+        on_top = any(a + 30 <= px <= b - 30 and top == py for a, b, top in surfaces)
+        buried = any(a - 20 <= px <= b + 20 and top < py - 10 and bottom > py - 60 for a, b, top, bottom in solids)
+        return on_top and not buried
+
+    levels = [y] + sorted({top for _, _, top in surfaces if top != y}, key=lambda top: abs(top - y))
+    for level in levels:
+        for step in range(0, 41):
+            for dx in ((0,) if step == 0 else (step * 60, -step * 60)):
+                if standable(x + dx, level):
+                    return (kind, x + dx, level) + tuple(spawn[3:])
+    return spawn
+
+
 def scene(K, director_props, spawns, build, player_x, player_y=-2, background=None):
-    """Monta una escena: decorado y bloques (build), Spawns, director y el jugador con la interfaz."""
+    """Monta una escena: decorado y bloques (build), Spawns, director y el jugador con la interfaz.
+    Los puestos de tierra se ajustan a la superficie real más cercana (las salas tienen canales, fosos y
+    huecos generados): nunca aparecen flotando ni dentro de un bloque."""
     if background is not None:
         K.background(altitude_offset=background)
+    surfaces, solids = [], []
+    original_block, original_catwalk = K.block, K.catwalk
+
+    def block(name, x0, x1, y_top, y_bottom, style=K.GROUND):
+        surfaces.append((x0, x1, y_top))
+        solids.append((x0, x1, y_top, y_bottom))
+        original_block(name, x0, x1, y_top, y_bottom, style)
+
+    def catwalk(name, x0, x1, y_top, thickness=20, style=K.METAL):
+        surfaces.append((x0, x1, y_top))
+        original_catwalk(name, x0, x1, y_top, thickness, style)
+
+    K.block, K.catwalk = block, catwalk
     build(K)
+    K.block, K.catwalk = original_block, original_catwalk
+    spawns = [snap_spawn(spawn, surfaces, solids) for spawn in spawns]
     K.S.node("Spawns", "Node2D")
     for index, spawn in enumerate(spawns):
         kind, x, y = spawn[:3]
@@ -70,281 +110,418 @@ def door(K, name, x, y, label):
                               "label_text": f'"{label}"'})
 
 
-# ---------------------------------------------------------------- Fase 1 · afueras
-OUTDOOR_WIDTH = 4600
+# ---------------------------------------------------------------- Piezas del rework de speedrun
+# Las fases 1 y 2 ya no se ganan limpiando enemigos: hay que encontrar y romper los extractores de rubí
+# activos (extractor.gd) que el director elige con la semilla de la run entre los puestos de cada sala.
+# Cada puesto está en un recinto que se atraviesa rompiendo compuertas de un golpe (breakable_gate.gd).
+# Las salas son mucho más grandes, con una ruta alta rápida llena de peligros (factory_hazard.gd) y una ruta
+# baja más segura pero lenta; desde arriba siempre se puede bajar y hay subidas repartidas para volver.
+
+import random
+
+JUMP_STEP = 170          # desnivel cómodo con doble salto
+SAFE_GAP = (170, 220)    # hueco entre pasarelas que se salta sin carrera
 
 
-def build_outdoor(K):
-    decor(K, "outdoor", (2600, -1000, 2000, 1000), fence_from="900", fence_to="2300")
-    K.block("BoundaryLeft", -60, 0, -1600, 360, K.WALL)
-    K.block("BoundaryRight", OUTDOOR_WIDTH, OUTDOOR_WIDTH + 60, -1600, 360, K.METAL)
-    K.block("Ground", 0, OUTDOOR_WIDTH, 0, 300)
-    K.floor_title("TitleOutdoor", 140, -460, "LA FÁBRICA · AFUERAS")
-    K.sign("SignOutdoor", 60, 0, "La fábrica",
-           "Los guardias no saben que estás aquí: acércate por la espalda y ejecútalos con un pesado.\n"
-           "La puerta se abre cuando no quede ninguno en pie.", 360)
-    # Cajas para cubrirse y pasarelas de la fachada.
-    K.platform("CrateA", 1300, 1460, -120, 120)
-    K.platform("CrateB", 2060, 2200, -150, 150)
-    # Pasarelas atravesables: se suben saltando desde abajo y se bajan con abajo + salto.
-    K.catwalk("CatwalkLow", 2700, 3100, -300)
-    K.catwalk("CatwalkHigh", 3300, 3800, -520)
-    K.catwalk("CatwalkRight", 3950, 4450, -300)
-    K.catwalk("CatwalkCrates", 1240, 1560, -250)
-    door(K, "FactoryDoor", 3550, 0, "ENTRAR")
-    # Cámaras en las entradas: la reja y la puerta de la fábrica.
-    camera(K, "CameraGate", 905, -300, 50, 25, 3.6)
-    camera(K, "CameraDoor", 3550, -330, 125, 30, 4.2)
-    camera(K, "CameraFacade", 2640, -620, 120, 25, 5.0)
+def gate(K, name, x, floor_y, height=200):
+    script = K.S.ext_res("Script", "res://breakable_gate.gd", "25_gate")
+    K.S.node(name, "Area2D", {"position": K.vec(x, floor_y), "script": f'ExtResource("{script}")',
+                              "size": K.vec(40, height)})
 
 
-OUTDOOR_SPAWNS = [
-    ("bush", 520, 0), ("bush", 1880, 0),
-    ("melee", 1150, 0), ("shooter", 1700, 0), ("melee", 2450, 0),
-    ("shooter_high", 2900, -300), ("rifleman", 3250, 0),
-    ("hound", 2000, 0, 2), ("sentinel", 3550, -520, 2), ("shield", 3900, 0, 2),
-    ("flyer", 2500, -260, 3), ("stinger", 3000, -250, 3), ("stinger", 3080, -290, 3),
-    ("restorer", 3300, -200, 4), ("melee", 4250, 0, 4), ("rifleman", 4200, -300, 5),
-]
-
-# Variante B · el canal: una zanja inundada cruza el patio, con un puente-pasarela por encima.
-def build_outdoor_b(K):
-    decor(K, "outdoor", (2600, -1000, 2000, 1000), fence_from="700", fence_to="1450")
-    K.block("BoundaryLeft", -60, 0, -1600, 360, K.WALL)
-    K.block("BoundaryRight", OUTDOOR_WIDTH, OUTDOOR_WIDTH + 60, -1600, 360, K.METAL)
-    K.block("GroundWest", 0, 1500, 0, 300)
-    K.block("CanalBed", 1500, 2200, 140, 300, K.METAL)
-    K.block("GroundEast", 2200, OUTDOOR_WIDTH, 0, 300)
-    water(K, "CanalWater", 1500, 2200, 20, 120)
-    # Escalones a los lados del canal para salir del agua.
-    K.block("CanalStepWest", 1500, 1590, 60, 80, K.METAL)
-    K.block("CanalStepEast", 2110, 2200, 60, 80, K.METAL)
-    K.floor_title("TitleOutdoor", 140, -460, "LA FÁBRICA · EL CANAL")
-    K.catwalk("CanalBridge", 1420, 2280, -170)
-    K.platform("CrateA", 900, 1060, -120, 120)
-    K.platform("CrateC", 2600, 2760, -140, 140)
-    K.catwalk("CatwalkLow", 3000, 3400, -260)
-    K.catwalk("CatwalkRight", 3750, 4250, -300)
-    K.catwalk("CatwalkHigh", 3250, 3650, -480)
-    door(K, "FactoryDoor", 3550, 0, "ENTRAR")
-    camera(K, "CameraCanal", 1850, -380, 90, 40, 4.0)
-    camera(K, "CameraDoor", 3550, -330, 125, 30, 4.2)
-    camera(K, "CameraFacade", 2950, -600, 110, 25, 5.0)
+def extractor(K, name, x, floor_y, route):
+    script = K.S.ext_res("Script", "res://extractor.gd", "26_extractor")
+    K.S.node(name, "Area2D", {"position": K.vec(x, floor_y), "script": f'ExtResource("{script}")',
+                              "metadata/route": f'"{route}"'})
 
 
-OUTDOOR_B_SPAWNS = [
-    ("bush", 450, 0), ("bush", 2450, 0),
-    ("melee", 1100, 0), ("shooter", 1850, -170), ("melee", 2500, 0),
-    ("shooter_high", 3200, -260), ("rifleman", 2900, 0),
-    ("hound", 1300, 0, 2), ("sentinel", 3450, -480, 2), ("shield", 3900, 0, 2),
-    ("flyer", 1850, -330, 3), ("stinger", 3000, -330, 3), ("stinger", 3080, -370, 3),
-    ("restorer", 2700, -260, 4), ("melee", 4300, 0, 4), ("rifleman", 4000, -300, 5),
-]
+def hazard(K, name, kind, x, floor_y, size, period=2.6, phase=0.0, active=0.9, warn=0.55, damage=14, travel=0, launch=None):
+    script = K.S.ext_res("Script", "res://factory_hazard.gd", "27_hazard")
+    props = {"position": K.vec(x, floor_y), "script": f'ExtResource("{script}")', "kind": f'"{kind}"',
+             "size": K.vec(*size), "period": f"{period:g}", "phase": f"{phase:g}", "active_time": f"{active:g}",
+             "warn_time": f"{warn:g}", "damage": str(damage)}
+    if travel:
+        props["travel"] = f"{travel:g}"
+    if launch:
+        props["launch_speed"] = f"{launch:g}"
+    K.S.node(name, "Area2D", props)
 
 
-# Variante C · el patio de carga: pilas de contenedores que se trepan y pasarelas altas.
-def build_outdoor_c(K):
-    decor(K, "outdoor", (2600, -1000, 2000, 1000), fence_from="400", fence_to="800")
-    K.block("BoundaryLeft", -60, 0, -1600, 360, K.WALL)
-    K.block("BoundaryRight", OUTDOOR_WIDTH, OUTDOOR_WIDTH + 60, -1600, 360, K.METAL)
-    K.block("Ground", 0, OUTDOOR_WIDTH, 0, 300)
-    K.floor_title("TitleOutdoor", 140, -460, "LA FÁBRICA · PATIO DE CARGA")
-    K.block("ContainerA", 900, 1200, -150, 0, K.METAL)
-    K.block("ContainerB", 1050, 1300, -300, -150, K.METAL)
-    K.block("ContainerC", 2000, 2400, -120, 0, K.METAL)
-    K.block("ContainerD", 2700, 2950, -240, 0, K.METAL)
-    K.catwalk("LoadingRamp", 2450, 2700, -150)
-    K.catwalk("CraneWalk", 1350, 1900, -330)
-    K.catwalk("CatwalkHigh", 3100, 3700, -420)
-    K.catwalk("CatwalkRight", 3900, 4400, -260)
-    door(K, "FactoryDoor", 3550, 0, "ENTRAR")
-    camera(K, "CameraCrane", 1250, -470, 70, 30, 4.0)
-    camera(K, "CameraDoor", 3550, -330, 125, 30, 4.2)
-    camera(K, "CameraYard", 2200, -420, 95, 40, 4.6)
+def enclosure(K, name, x0, floor_y, route, width=440, height=250, slab=False):
+    """Recinto de extracción que se atraviesa: techo, dinteles y una compuerta rompible a cada lado.
+    slab=True lo monta sobre una losa propia (en la ruta alta)."""
+    x1 = x0 + width
+    if slab:
+        K.block(f"{name}Floor", x0 - 30, x1 + 30, floor_y, floor_y + 40, K.METAL)
+    K.block(f"{name}Roof", x0 - 10, x1 + 10, floor_y - height - 30, floor_y - height, K.METAL)
+    K.block(f"{name}LintelL", x0, x0 + 40, floor_y - height, floor_y - 200, K.METAL)
+    K.block(f"{name}LintelR", x1 - 40, x1, floor_y - height, floor_y - 200, K.METAL)
+    gate(K, f"{name}GateL", x0 + 20, floor_y)
+    gate(K, f"{name}GateR", x1 - 20, floor_y)
+    extractor(K, f"{name}Extractor", (x0 + x1) / 2, floor_y, route)
 
 
-OUTDOOR_C_SPAWNS = [
-    ("bush", 600, 0), ("bush", 1700, 0), ("bush", 3300, 0),
-    ("melee", 1500, 0), ("shooter_high", 1150, -300), ("melee", 2550, 0),
-    ("shooter", 2200, -120), ("rifleman", 3200, 0),
-    ("hound", 1900, 0, 2), ("sentinel", 3400, -420, 2), ("shield", 4000, 0, 2),
-    ("flyer", 2600, -380, 3), ("stinger", 2850, -330, 3), ("stinger", 2930, -370, 3),
-    ("restorer", 3600, -250, 4), ("melee", 4300, 0, 4), ("rifleman", 4150, -260, 5),
-]
-
-# ---------------------------------------------------------------- Fase 2 · dentro
-INDOOR_WIDTH = 3600
+def objective_sign(K, x, y, extra=""):
+    K.sign("SignObjective", x, y, "Extractores de rubí",
+           "La salida se abre al romper los extractores activos: no hace falta derrotar a nadie.\n"
+           "Las columnas de humo rojo delatan los recintos con máquina. Rompe sus compuertas de un golpe "
+           "(o entra a toda carrera)." + extra, 380)
 
 
-def build_indoor(K):
-    tower = K.Tower(INDOOR_WIDTH, FLOOR)
-    decor(K, "indoor", (-200, -1500, INDOOR_WIDTH + 400, 1900))
-    K.block("BoundaryLeft", -60, 0, -1400, 360, K.METAL)
-    K.block("BoundaryRight", INDOOR_WIDTH, INDOOR_WIDTH + 60, -1400, 360, K.METAL)
-    K.block("Ceiling", -60, INDOOR_WIDTH + 60, -1380, -1320, K.METAL)
-    K.block("Ground", 0, INDOOR_WIDTH, 0, 300, K.METAL)
-    K.floor_title("TitleIndoor", 140, -330, "LA FÁBRICA · DENTRO")
-    # Piso 2: hueco a la derecha; piso 3: hueco a la izquierda (escaleras de plataformas en cada hueco).
-    for floor, gap in ((2, (2980, 3340)), (3, (260, 620))):
+# ---------------------------------------------------------------- Fase 1 · afueras (9200 px)
+OUTDOOR_WIDTH = 9200
+
+OUTDOOR_THEMES = {
+    "a": dict(title="LA FÁBRICA · AFUERAS", seed=11, high=-510, containers=3, canals=[], pits=[], silos=[], hawks=False),
+    "b": dict(title="LA FÁBRICA · EL CANAL", seed=23, high=-510, containers=1, canals=[(2050, 2750), (5350, 6150)], pits=[], silos=[], hawks=False),
+    "c": dict(title="LA FÁBRICA · PATIO DE CARGA", seed=37, high=-510, containers=6, canals=[], pits=[], silos=[], hawks=False),
+    "d": dict(title="VIADUCTO", seed=41, high=-680, containers=2, canals=[], pits=[], silos=[], hawks=True),
+    "e": dict(title="SILOS GEMELOS", seed=53, high=-510, containers=1, canals=[], pits=[], silos=[3150, 6650], hawks=False),
+    "f": dict(title="EL DESGUACE", seed=67, high=-510, containers=2, canals=[], pits=[(2350, 2590), (4550, 4790), (7250, 7490)], silos=[], hawks=False),
+}
+
+
+def outdoor_stage(K, theme):
+    cfg = OUTDOOR_THEMES[theme]
+    rng = random.Random(cfg["seed"])
+    W = OUTDOOR_WIDTH
+    high = cfg["high"]
+    decor(K, "outdoor", (W - 2300, -1100, 2100, 1100), fence_from="500", fence_to=str(W - 2500))
+    K.block("BoundaryLeft", -60, 0, -2000, 360, K.WALL)
+    K.block("BoundaryRight", W, W + 60, -2000, 360, K.METAL)
+    # Suelo con canales (agua que frena) y fosos de espinas.
+    cuts = sorted([(a, b, "canal") for a, b in cfg["canals"]] + [(a, b, "pit") for a, b in cfg["pits"]])
+    x = 0
+    for index, (a, b, kind) in enumerate(cuts + [(W, W, "end")]):
+        if a > x:
+            K.block("Ground" if x == 0 else f"Ground{x}", x, a, 0, 300)
+        if kind == "canal":
+            K.block(f"CanalBed{a}", a, b, 140, 300, K.METAL)
+            water(K, f"CanalWater{a}", a, b, 20, 120)
+            K.block(f"CanalStepW{a}", a, a + 90, 60, 80, K.METAL)
+            K.block(f"CanalStepE{a}", b - 90, b, 60, 80, K.METAL)
+            K.catwalk(f"CanalBridge{a}", a + 120, b - 120, -170)
+        elif kind == "pit":
+            K.block(f"PitBed{a}", a, b, 110, 300, K.METAL)
+            K.thorns(f"PitThorns{a}", a, b, 110, 12)
+        x = b
+    K.floor_title("TitleOutdoor", 140, -460, cfg["title"])
+    objective_sign(K, 60, 0)
+    # Bifurcación tras la recta inicial: subida a la ruta alta.
+    climb = [(1300, 1540, -JUMP_STEP), (1600, 1840, -2 * JUMP_STEP)]
+    level = -2 * JUMP_STEP
+    while level > high:
+        level -= JUMP_STEP
+        a = climb[-1][1] + 60
+        climb.append((a, a + 240, max(level, high)))
+    for i, (a, b, y) in enumerate(climb):
+        K.catwalk(f"Ascent{i}", a, b, y)
+    # Ruta alta: pasarelas con huecos, recintos sobre losa y peligros.
+    high_start = climb[-1][1] + rng.randint(*SAFE_GAP)
+    high_end = W - 1500
+    high_slots = [2900 + rng.randint(-150, 150), 5100 + rng.randint(-150, 150), 7300 + rng.randint(-150, 150)]
+    spans = []
+    x = high_start
+    hazard_index = 0
+    while x < high_end:
+        slot = next((s for s in high_slots if s < x + 900), None)
+        if slot is not None and slot < x + 20:
+            # La ruta llegó más allá del puesto previsto (subida larga): se monta justo aquí.
+            high_slots[high_slots.index(slot)] = x + 20
+            slot = x + 20
+        if slot is not None and slot - x < 160:
+            enclosure(K, f"HighPost{len(spans)}", slot, high, "risk", slab=True)
+            spans.append(("enclosure", slot - 30, slot + 470))
+            x = slot + 470 + rng.randint(140, 180)
+            high_slots.remove(slot)
+            continue
+        length = rng.randint(420, 680)
+        if slot is not None:
+            length = max(220, slot - 160 - x)
+        a, b = x, min(x + length, high_end)
+        K.catwalk(f"HighWalk{a}", a, b, high)
+        spans.append(("walk", a, b))
+        # Peligros sobre la pasarela (no en todas: hay tramos para retomar velocidad).
+        if b - a >= 380 and hazard_index % 3 != 2:
+            mid = (a + b) / 2
+            if hazard_index % 2 == 0:
+                hazard(K, f"HighLaser{a}", "laser", mid, high, (60, 190), period=2.4, phase=rng.random() * 2.4, active=1.0)
+            else:
+                hazard(K, f"HighSaw{a}", "saw", mid, high, (0, 0), period=2.8, travel=b - a - 120, damage=12)
+        hazard_index += 1
+        x = b + (rng.randint(140, 170) if slot is not None else rng.randint(*SAFE_GAP))
+    # Bajada al final de la ruta alta.
+    level = high
+    a = high_end + 60
+    i = 0
+    while level < -JUMP_STEP:
+        level += JUMP_STEP
+        K.catwalk(f"Descent{i}", a, a + 240, level)
+        a += 300
+        i += 1
+    # Subidas de vuelta desde el suelo bajo pasarelas atravesables (siempre se puede retomar la ruta alta).
+    walks = [s for s in spans if s[0] == "walk" and s[2] - s[1] >= 400]
+    used_x = []
+    for n, (_, a, b) in enumerate(walks[1::2][:4]):
+        base = a + 40
+        steps = int(-high // JUMP_STEP)
+        for k in range(1, steps):
+            K.catwalk(f"Return{n}_{k}", base + (k % 2) * 140, base + (k % 2) * 140 + 200, -k * JUMP_STEP)
+        used_x.append((base - 100, base + 460))
+    # Géiseres de vapor bajo algunos huecos: lanzan hasta la ruta alta (y queman un poco).
+    gaps = [(spans[i][2], spans[i + 1][1]) for i in range(len(spans) - 1)]
+    for n, (a, b) in enumerate(gaps[::3][:3]):
+        mid = (a + b) / 2
+        if all(not (u0 <= mid <= u1) for u0, u1 in used_x) and all(not (c0 - 60 <= mid <= c1 + 60) for c0, c1, _ in cuts):
+            hazard(K, f"Geyser{n}", "steam", mid, 0, (90, -high + 60), period=3.0, phase=n * 0.8, active=0.8, damage=6, launch=1250)
+            used_x.append((mid - 120, mid + 120))
+    # Ruta baja: recintos de suelo, contenedores que frenan, silos con pozo de walljump.
+    ground_slots = [2200 + rng.randint(-100, 250), 4300 + rng.randint(-150, 150), 6300 + rng.randint(-150, 150)]
+    blocked = list(used_x) + [(c0 - 80, c1 + 80) for c0, c1, _ in cuts]
+
+    def free(a, b):
+        return all(b < u0 or a > u1 for u0, u1 in blocked)
+
+    for n, slot in enumerate(ground_slots):
+        while not free(slot - 60, slot + 500):
+            slot += 120
+        enclosure(K, f"GroundPost{n}", slot, 0, "safe")
+        blocked.append((slot - 60, slot + 500))
+    for n, sx in enumerate(cfg["silos"]):
+        # Silo: torre maciza; se sube por el pozo entre el silo y un pilar (walljumps) o se rodea por arriba.
+        K.block(f"Silo{n}", sx, sx + 420, high - 120, 0, K.METAL)
+        K.block(f"SiloPillar{n}", sx - 386, sx - 346, high + 60, -140, K.CLIMB_WALL)
+        blocked.append((sx - 420, sx + 460))
+    placed = 0
+    attempts = 0
+    while placed < cfg["containers"] and attempts < 80:
+        attempts += 1
+        cx = rng.randint(1900, W - 1700)
+        if not free(cx - 40, cx + 300):
+            continue
+        K.block(f"Container{cx}", cx, cx + 260, -150, 0, K.METAL)
+        if placed % 2 == 0:
+            K.block(f"ContainerTop{cx}", cx + 50, cx + 260, -300, -150, K.METAL)
+        blocked.append((cx - 40, cx + 300))
+        placed += 1
+    # Prensas en la ruta baja: algo de riesgo también abajo, pero con ritmo predecible.
+    crusher_count = 0
+    for n in range(12):
+        cx = rng.randint(2000, W - 1600)
+        if crusher_count >= 2 or not free(cx - 120, cx + 120):
+            continue
+        hazard(K, f"Crusher{cx}", "crusher", cx, 0, (170, 330), period=2.2, phase=n * 0.4, active=0.5, warn=0.6, damage=18)
+        blocked.append((cx - 120, cx + 120))
+        crusher_count += 1
+    door(K, "FactoryDoor", W - 450, 0, "ENTRAR")
+    camera(K, "CameraGate", 1500, -460, 70, 30, 3.8)
+    camera(K, "CameraMid", W // 2, high - 190, 95, 40, 4.4)
+    camera(K, "CameraDoor", W - 450, -330, 125, 30, 4.2)
+    return high
+
+
+def outdoor_spawns(theme):
+    cfg = OUTDOOR_THEMES[theme]
+    high = cfg["high"]
+    rng = random.Random(cfg["seed"] + 1000)
+    W = OUTDOOR_WIDTH
+    aerial = "hawk" if cfg["hawks"] else "flyer"
+    posts = [("bush", 620, 0), ("bush", 3700, 0), ("bush", 6900, 0),
+             ("melee", 2600, 0), ("shooter_high", 3600, high), ("rifleman", 4900, 0),
+             ("melee", 6600, 0), ("shooter_high", 6100, high), ("shield", 7900, 0, 2),
+             ("hound", 5600, 0, 2), (aerial, 4300, high - 220, 3), ("sentinel", 7600, high, 3),
+             ("restorer", 5300, -260, 4), ("rifleman", 8300, 0, 5)]
+    return posts
+
+
+# ---------------------------------------------------------------- Fase 2 · dentro (6800 px, 4 pisos)
+INDOOR_WIDTH = 6800
+INDOOR_FLOORS = 4
+
+INDOOR_THEMES = {
+    "a": dict(title="LA FÁBRICA · DENTRO", seed=101, exit_left=False, flood=None),
+    "b": dict(title="LA FÁBRICA · SÓTANO INUNDADO", seed=113, exit_left=True, flood=(1400, 3000)),
+    "c": dict(title="LA FÁBRICA · LÍNEA DE MONTAJE", seed=127, exit_left=False, flood=None),
+    "d": dict(title="DEPÓSITO", seed=131, exit_left=True, flood=None),
+    "e": dict(title="POZO DE EXTRACCIÓN", seed=149, exit_left=False, flood=(3600, 4600)),
+    "f": dict(title="REFINERÍA", seed=157, exit_left=True, flood=None),
+}
+
+
+def indoor_stage(K, theme):
+    cfg = INDOOR_THEMES[theme]
+    rng = random.Random(cfg["seed"])
+    W = INDOOR_WIDTH
+    tower = K.Tower(W, FLOOR)
+    top = tower.G(INDOOR_FLOORS + 1)
+    decor(K, "indoor", (-200, top - 160, W + 400, -top + 560))
+    K.block("BoundaryLeft", -60, 0, top - 80, 360, K.METAL)
+    K.block("BoundaryRight", W, W + 60, top - 80, 360, K.METAL)
+    K.block("Ceiling", -60, W + 60, top - 60, top, K.METAL)
+    if cfg["flood"]:
+        a, b = cfg["flood"]
+        K.block("Ground", 0, a, 0, 300, K.METAL)
+        K.block("FloodBed", a, b, 160, 300, K.METAL)
+        K.block("GroundEast", b, W, 0, 300, K.METAL)
+        water(K, "FloodWater", a, b, 30, 130)
+        K.block("FloodStepWest", a, a + 100, 80, 100, K.METAL)
+        K.block("FloodStepEast", b - 100, b, 80, 100, K.METAL)
+        K.catwalk("FloodWalk", a + 250, b - 250, -150)
+    else:
+        K.block("Ground", 0, W, 0, 300, K.METAL)
+    K.floor_title("TitleIndoor", 140, -330, cfg["title"])
+    objective_sign(K, 60, 0)
+    # Cobertura de la entrada (las pruebas de pasarelas y terreno usan estas dos piezas).
+    entry_x = 700 if not cfg["flood"] or cfg["flood"][0] > 1800 else 3300
+    K.catwalk("F1CatwalkA", entry_x, entry_x + 380, -190)
+    K.block("F1Crate", entry_x + 520, entry_x + 660, -110, 0, K.METAL)
+    # Cada losa tiene dos huecos de escalera y un pozo de walljumps: siempre hay más de una subida.
+    floor_gaps = {}
+    for floor in range(2, INDOOR_FLOORS + 1):
         y = tower.G(floor)
+        lanes = sorted([rng.randint(500, 1500), rng.randint(2900, 3900), rng.randint(5100, 6000)])
+        stair_a, shaft, stair_b = lanes[0], lanes[1], lanes[2]
+        if floor % 2 == 1:
+            stair_a, shaft = shaft, stair_a
+            lanes = sorted([stair_a, shaft, stair_b])
+        gaps = [(stair_a, stair_a + 360, "stairs"), (shaft, shaft + 346, "shaft"), (stair_b, stair_b + 360, "stairs")]
+        gaps.sort()
+        floor_gaps[floor] = gaps
         x = 0
-        for a, b in [gap, (INDOOR_WIDTH, INDOOR_WIDTH)]:
+        for a, b, kind in gaps + [(W, W, "end")]:
             if a > x:
                 K.block(f"F{floor}Slab{x}", x, a, y, y + 60, K.METAL)
             x = b
-        # Escalones de chapa alternados dentro del hueco (doble salto y agarre), como Tower.stairs.
         base = tower.G(floor - 1)
-        left_first = floor == 2
-        for step, y_top in enumerate((base - 170, max(base - 340, y + 130))):
-            on_left = left_first if step % 2 == 0 else not left_first
-            a, b = (gap[0], gap[0] + 160) if on_left else (gap[1] - 160, gap[1])
-            K.block(f"F{floor - 1}Step{step + 1}", a, b, y_top, y_top + 20, K.METAL)
-    # Contenedores y pasarelas para cubrirse en cada piso.
-    K.block("F1Crate", 1250, 1400, -110, 0, K.METAL)
-    K.block("F1Crate2", 2300, 2420, -90, 0, K.METAL)
-    # Pasarelas atravesables sobre cada piso (abajo + salto para bajar).
-    K.catwalk("F2Catwalk", 1500, 1900, -440 - 170)
-    K.catwalk("F1CatwalkA", 760, 1150, -190)
-    K.catwalk("F1CatwalkB", 2150, 2600, -200)
-    K.catwalk("F3Catwalk", 2450, 2900, -880 - 180)
-    K.block("F3Crate", 1600, 1760, -880 - 110, -880, K.METAL)
-    door(K, "BossDoor", 3420, -880, "GUARDIÁN →")
-    # Cámaras en el techo de cada piso y en la entrada.
-    camera(K, "CameraEntrance", 420, -372, 60, 25, 3.8)
-    camera(K, "CameraF1", 2000, -372, 90, 45, 4.5)
-    camera(K, "CameraF2", 1100, -812, 90, 45, 4.0)
-    camera(K, "CameraF2Stairs", 2800, -812, 90, 40, 3.6)
-    camera(K, "CameraF3", 2300, -1312, 90, 45, 4.4)
-
-
-INDOOR_SPAWNS = [
-    ("melee", 900, 0), ("shooter", 1700, 0), ("rifleman", 2700, 0),
-    ("melee", 2500, -440), ("shooter", 1200, -440),
-    ("melee", 1000, -880), ("rifleman", 2000, -880), ("shooter_high", 1700, -880 - 110),
-    ("shield", 2100, 0, 2), ("hound", 600, -440, 2), ("sentinel", 1700, -610, 2),
-    ("stinger", 2200, -640, 3), ("stinger", 2280, -680, 3), ("shield", 2900, -880, 3), ("restorer", 1400, -300, 3),
-    ("melee", 3100, -440, 4), ("hound", 2500, -880, 4), ("flyer", 2600, -1100, 5),
-]
-
-def indoor_shell(K, title):
-    decor(K, "indoor", (-200, -1500, INDOOR_WIDTH + 400, 1900))
-    K.block("BoundaryLeft", -60, 0, -1400, 360, K.METAL)
-    K.block("BoundaryRight", INDOOR_WIDTH, INDOOR_WIDTH + 60, -1400, 360, K.METAL)
-    K.block("Ceiling", -60, INDOOR_WIDTH + 60, -1380, -1320, K.METAL)
-    K.floor_title("TitleIndoor", 140, -330, title)
-
-
-def indoor_floors(K, tower, gaps, left_first, catwalk_spans=()):
-    """Losas de los pisos 2 y 3 con su hueco y escalones; catwalk_spans: tramos de losa que son pasarela."""
-    for floor in (2, 3):
-        gap = gaps[floor]
+        for a, b, kind in gaps:
+            if kind == "stairs":
+                for step, y_top in enumerate((base - 170, max(base - 340, y + 130))):
+                    on_left = step % 2 == 0
+                    s0, s1 = (a, a + 160) if on_left else (b - 160, b)
+                    K.block(f"F{floor - 1}Step{a}_{step}", s0, s1, y_top, y_top + 20, K.METAL)
+            else:
+                # Pozo de walljumps: paredes trepables a ambos lados, con entrada abajo.
+                K.block(f"F{floor - 1}ShaftL{a}", a - 40, a, y + 60, base - 150, K.CLIMB_WALL)
+                K.block(f"F{floor - 1}ShaftR{a}", b, b + 40, y + 60, base - 150, K.CLIMB_WALL)
+                # Vapor en el fondo del pozo: atajo de subida para quien lo calcule.
+                hazard(K, f"F{floor - 1}Geyser{a}", "steam", (a + b) / 2, base, (90, 400), period=3.2, phase=floor * 0.7, active=0.8, damage=6, launch=1150)
+    # Recintos: dos en pisos bajos (más seguros) y tres arriba, entre prensas y sierras (arriesgados).
+    posts = []
+    for floor in range(1, INDOOR_FLOORS + 1):
         y = tower.G(floor)
-        x = 0
-        for a, b in [gap, (INDOOR_WIDTH, INDOOR_WIDTH)]:
-            if a > x:
-                pieces = [(x, a)]
-                for c0, c1, f in catwalk_spans:
-                    if f == floor and x < c0 and c1 < a:
-                        pieces = [(x, c0), (c1, a)]
-                        K.catwalk(f"F{floor}Walk{c0}", c0, c1, y)
-                for p0, p1 in pieces:
-                    K.block(f"F{floor}Slab{p0}", p0, p1, y, y + 60, K.METAL)
-            x = b
-        base = tower.G(floor - 1)
-        first = left_first[floor]
-        for step, y_top in enumerate((base - 170, max(base - 340, y + 130))):
-            on_left = first if step % 2 == 0 else not first
-            a, b = (gap[0], gap[0] + 160) if on_left else (gap[1] - 160, gap[1])
-            K.block(f"F{floor - 1}Step{step + 1}", a, b, y_top, y_top + 20, K.METAL)
+        above = floor_gaps.get(floor + 1, [])
+        below = floor_gaps.get(floor, [])
+        blocked = [(a - 120, b + 120) for a, b, _ in above + below]
+        if cfg["flood"] and floor == 1:
+            blocked.append((cfg["flood"][0] - 100, cfg["flood"][1] + 100))
+        blocked.append((-100, 600))
+        blocked.append((W - 600, W + 100))
+        if floor == 1:
+            blocked.append((entry_x - 80, entry_x + 740))
 
+        def free(a, b):
+            return all(b < u0 or a > u1 for u0, u1 in blocked)
 
-# Variante B · el sótano inundado: el primer piso tiene una piscina; los huecos de las escaleras, al revés.
-def build_indoor_b(K):
-    tower = K.Tower(INDOOR_WIDTH, FLOOR)
-    indoor_shell(K, "LA FÁBRICA · SÓTANO INUNDADO")
-    K.block("GroundWest", 0, 800, 0, 300, K.METAL)
-    K.block("FloodBed", 800, 2000, 160, 300, K.METAL)
-    K.block("GroundEast", 2000, INDOOR_WIDTH, 0, 300, K.METAL)
-    water(K, "FloodWater", 800, 2000, 30, 130)
-    K.block("FloodStepWest", 800, 900, 80, 100, K.METAL)
-    K.block("FloodStepEast", 1900, 2000, 80, 100, K.METAL)
-    K.catwalk("FloodWalk", 1150, 1650, -150)
-    indoor_floors(K, tower, {2: (260, 620), 3: (2980, 3340)}, {2: True, 3: False})
-    K.block("F1Crate", 2500, 2650, -110, 0, K.METAL)
-    K.block("F2Crate", 1900, 2050, -440 - 110, -440, K.METAL)
-    K.catwalk("F2Catwalk", 1200, 1600, -440 - 170)
-    K.block("F3Crate", 1300, 1460, -880 - 110, -880, K.METAL)
-    K.catwalk("F3Catwalk", 600, 1000, -880 - 180)
-    door(K, "BossDoor", 180, -880, "GUARDIÁN →")
-    camera(K, "CameraFlood", 1400, -372, 90, 45, 4.4)
-    camera(K, "CameraEntrance", 3200, -372, 120, 25, 3.8)
-    camera(K, "CameraF2", 2400, -812, 90, 45, 4.0)
-    camera(K, "CameraF3", 1100, -1312, 90, 45, 4.4)
-    camera(K, "CameraF3Door", 500, -1312, 70, 30, 3.6)
-
-
-INDOOR_B_SPAWNS = [
-    ("melee", 600, 0), ("shooter", 2300, 0), ("rifleman", 2900, 0),
-    ("melee", 1100, -440), ("shooter", 2500, -440),
-    ("melee", 2000, -880), ("rifleman", 1500, -880), ("shooter_high", 1380, -880 - 110),
-    ("shield", 2750, 0, 2), ("hound", 2800, -440, 2), ("sentinel", 1400, -610, 2),
-    ("stinger", 1400, -300, 3), ("stinger", 1480, -340, 3), ("shield", 700, -880, 3), ("restorer", 2200, -300, 3),
-    ("melee", 3100, -440, 4), ("hound", 2600, -880, 4), ("flyer", 1400, -1100, 5),
-]
-
-
-# Variante C · la línea de montaje: parte de la losa del piso 2 es pasarela (atajos verticales) y
-# contenedores en fila en el primer piso.
-def build_indoor_c(K):
-    tower = K.Tower(INDOOR_WIDTH, FLOOR)
-    indoor_shell(K, "LA FÁBRICA · LÍNEA DE MONTAJE")
-    K.block("Ground", 0, INDOOR_WIDTH, 0, 300, K.METAL)
-    indoor_floors(K, tower, {2: (2980, 3340), 3: (260, 620)}, {2: True, 3: False}, [(1300, 2000, 2)])
-    for index, x in enumerate((700, 1150, 1600, 2050)):
-        K.block(f"F1Line{index + 1}", x, x + 120, -90, 0, K.METAL)
-    K.catwalk("F1Walk", 2400, 2850, -200)
-    K.catwalk("F2WalkHigh", 600, 1100, -440 - 180)
-    K.block("F2Crate", 2300, 2450, -440 - 110, -440, K.METAL)
-    K.catwalk("F3Walk", 1900, 2400, -880 - 170)
-    K.block("F3Crate", 2700, 2860, -880 - 110, -880, K.METAL)
-    door(K, "BossDoor", 3420, -880, "GUARDIÁN →")
+        count = 1 if floor in (1, 2) else (2 if floor == 3 else 1)
+        placed = 0
+        tries = 0
+        while placed < count and tries < 60:
+            tries += 1
+            px = rng.randint(700, W - 1100)
+            if not free(px - 40, px + 480):
+                continue
+            route = "safe" if floor <= 2 else "risk"
+            enclosure(K, f"Post{floor}_{placed}", px, y, route, height=260)
+            posts.append((floor, px))
+            blocked.append((px - 80, px + 520))
+            placed += 1
+        # Peligros del piso.
+        for n in range(2 if floor >= 2 else 1):
+            for _ in range(30):
+                hx = rng.randint(700, W - 700)
+                if free(hx - 140, hx + 140):
+                    if (floor + n) % 2 == 0:
+                        hazard(K, f"F{floor}Crusher{hx}", "crusher", hx, y, (170, 330), period=2.3, phase=rng.random() * 2, active=0.5, warn=0.6, damage=18)
+                    else:
+                        hazard(K, f"F{floor}Saw{hx}", "saw", hx, y, (0, 0), period=3.0, travel=520, damage=12)
+                        blocked.append((hx - 330, hx + 330))
+                    blocked.append((hx - 140, hx + 140))
+                    break
+        # Láser en un hueco de escalera de la losa superior: cruzarlo exige ritmo.
+        if above:
+            a, b, kind = [g for g in above if g[2] == "stairs"][0]
+            hazard(K, f"F{floor}GapLaser{a}", "laser", (a + b) / 2, tower.G(floor + 1) + 60, (b - a, 50), period=2.6, phase=floor * 0.5, active=1.1)
+        # Pasarela atravesable por piso: atajo y mirador.
+        for _ in range(30):
+            cx = rng.randint(700, W - 1100)
+            if free(cx - 20, cx + 400):
+                K.catwalk(f"F{floor}Overlook{cx}", cx, cx + 380, y - 190)
+                blocked.append((cx - 20, cx + 400))
+                break
+    exit_x = 260 if cfg["exit_left"] else W - 260
+    top_floor = tower.G(INDOOR_FLOORS)
+    door(K, "BossDoor", exit_x, top_floor, "GUARDIÁN →")
     camera(K, "CameraEntrance", 420, -372, 60, 25, 3.8)
-    camera(K, "CameraLine", 1600, -372, 90, 45, 4.2)
-    camera(K, "CameraF2", 1650, -812, 90, 45, 4.0)
-    camera(K, "CameraF2Stairs", 3100, -812, 90, 40, 3.6)
-    camera(K, "CameraF3", 2150, -1312, 90, 45, 4.4)
+    camera(K, "CameraF2", W // 2, tower.G(2) - 372, 90, 45, 4.0)
+    camera(K, "CameraF3", W // 3, tower.G(3) - 372, 90, 45, 4.4)
+    camera(K, "CameraTop", exit_x + (300 if cfg["exit_left"] else -300), top_floor - 372, 90, 40, 3.6)
+    return posts
 
 
-INDOOR_C_SPAWNS = [
-    ("melee", 950, 0), ("shooter", 1820, 0), ("rifleman", 2700, 0),
-    ("melee", 2600, -440), ("shooter", 800, -440 - 180),
-    ("melee", 1000, -880), ("rifleman", 2200, -880), ("shooter_high", 2780, -880 - 110),
-    ("shield", 2200, 0, 2), ("hound", 900, -440, 2), ("sentinel", 2150, -880 - 170, 2),
-    ("stinger", 1650, -600, 3), ("stinger", 1730, -640, 3), ("shield", 3000, -880, 3), ("restorer", 1600, -250, 3),
-    ("melee", 2800, -440, 4), ("hound", 1500, -880, 4), ("flyer", 2400, -1100, 5),
-]
+def indoor_spawns(theme):
+    G = lambda floor: -(floor - 1) * FLOOR
+    W = INDOOR_WIDTH
+    return [("melee", 1900, 0), ("shooter", 4200, 0), ("rifleman", 5600, G(2)),
+            ("melee", 2600, G(2)), ("shooter", 3500, G(3)), ("shield", 5200, G(3), 2),
+            ("hound", 1500, G(3), 2), ("rifleman", 3000, G(4)), ("sentinel", 4800, G(4) - 170, 3),
+            ("stinger", 2200, G(2) - 200, 3), ("restorer", 4000, G(3) - 220, 4), ("flyer", 6000, G(4) - 200, 5)]
+
 
 # ---------------------------------------------------------------- Fase 3 · el guardián y la Torre
 ARENA_WIDTH = 3800
 
 
+def perch(K, name, x, y, min_x, max_x):
+    """Destino de teletransporte de los guardianes (boss_base.gd): un piso de la arena y su tramo caminable."""
+    K.S.node(name, "Marker2D", {"position": K.vec(x, y), "metadata/boss_perch": "true",
+                                "metadata/min_x": f"{min_x:g}", "metadata/max_x": f"{max_x:g}"})
+
+
 def build_arena(K, tower_top):
+    """Arena con verticalidad: suelo, dos cubiertas laterales a las que se sube por pozos de walljump y un
+    puente alto central al que se llega trepando los pilares. Los guardianes se teletransportan entre pisos."""
     decor(K, "tower" if tower_top else "hall", (-200, -1700, ARENA_WIDTH + 400, 2100))
     style_ground = K.SLAB_STYLE if tower_top else K.METAL
     style_wall = K.CLIMB_WALL if tower_top else K.METAL
-    K.block("BoundaryLeft", -60, 0, -1600, 360, style_wall)
-    K.block("BoundaryRight", ARENA_WIDTH, ARENA_WIDTH + 60, -1600, 360, style_wall)
-    K.block("BoundaryTop", -60, ARENA_WIDTH + 60, -1660, -1600, K.SLAB_STYLE if tower_top else K.METAL)
-    K.block("Ground", 0, ARENA_WIDTH, 0, 300, style_ground)
+    W = ARENA_WIDTH
+    K.block("BoundaryLeft", -60, 0, -1600, 360, K.CLIMB_WALL)
+    K.block("BoundaryRight", W, W + 60, -1600, 360, K.CLIMB_WALL)
+    K.block("BoundaryTop", -60, W + 60, -1660, -1600, K.SLAB_STYLE if tower_top else K.METAL)
+    K.block("Ground", 0, W, 0, 300, style_ground)
     K.floor_title("TitleArena", 140, -460, "LA TORRE · LOS TRES GUARDIANES" if tower_top else "LA FÁBRICA · EL GUARDIÁN")
-    # Plataformas flotantes como en el boceto: dos alturas y una alta al centro.
-    for name, a, b, y in (("PlatLowL", 800, 1020, -190), ("PlatMidL", 1350, 1570, -350),
-                          ("PlatTop", 1800, 2040, -520), ("PlatMidR", 2300, 2520, -350),
-                          ("PlatLowR", 2850, 3070, -190)):
+    deck_y, bridge_y = -460, -900
+    # Cubiertas laterales: se sube por el pozo entre la pared exterior y un pilar trepable (walljumps).
+    K.block("DeckLeft", 386, 1000, deck_y, deck_y + 40, K.METAL)
+    K.block("DeckRight", W - 1000, W - 386, deck_y, deck_y + 40, K.METAL)
+    K.block("ShaftPillarLeft", 346, 386, deck_y, -150, K.CLIMB_WALL)
+    K.block("ShaftPillarRight", W - 386, W - 346, deck_y, -150, K.CLIMB_WALL)
+    # Plataformas bajas para no depender solo de los pozos.
+    for name, a, b, y in (("PlatLowL", 1150, 1370, -200), ("PlatLowR", W - 1370, W - 1150, -200),
+                          ("PlatMid", 1700, 2100, -330)):
         if tower_top:
             K.platform(name, a, b, y)
         else:
-            K.block(name, a, b, y, y + 20, K.METAL)
+            K.catwalk(name, a, b, y)
+    # Puente alto: pilares trepables que bajan de él y escalones atravesables desde las cubiertas.
+    K.block("Bridge", 1350, W - 1350, bridge_y, bridge_y + 40, K.METAL)
+    K.block("BridgePillarL", 1350, 1390, bridge_y + 40, -560, K.CLIMB_WALL)
+    K.block("BridgePillarR", W - 1390, W - 1350, bridge_y + 40, -560, K.CLIMB_WALL)
+    K.catwalk("BridgeStepL", 1040, 1260, deck_y - 220)
+    K.catwalk("BridgeStepR", W - 1260, W - 1040, deck_y - 220)
+    perch(K, "PerchGround", 1900, 0, 300, W - 200)
+    perch(K, "PerchDeckLeft", 700, deck_y, 440, 960)
+    perch(K, "PerchDeckRight", W - 700, deck_y, W - 960, W - 440)
+    perch(K, "PerchBridge", W / 2, bridge_y, 1450, W - 1450)
 
 
 def spawner_props(K, forced, trio_chance):
@@ -370,73 +547,22 @@ def build_tower(K):
     K.S.node("BossSpawner", "Node2D", spawner_props(K, 5, 0.0))
 
 
-def district_jobs():
-    """Generar solo estas seis salas: python3 tools/generate_run_stages.py --districts-only."""
-    outside = [
-        ('VIADUCTO', [(740, 1280, -160), (1290, 1960, -320), (1970, 2830, -480), (2840, 3450, -320), (3460, 4030, -160)], [1450, 3050], 'hawk'),
-        ('SILOS GEMELOS', [(850, 1420, -180), (1070, 1570, -360), (930, 1390, -540), (2700, 3300, -180), (2650, 3200, -360), (2820, 3240, -540)], [1700, 2450], 'stinger'),
-        ('EL DESGUACE', [(600, 980, -170), (1150, 1680, -240), (1960, 2540, -160), (2700, 3110, -290), (3300, 3770, -180)], [1200, 1600, 2500, 3350], 'flyer'),
-    ]
-    for suffix, (title, walks, crates, aerial) in zip('def', outside):
-        def exterior(K, title=title, walks=walks, crates=crates):
-            decor(K, 'outdoor', (3000, -1000, 1600, 1000), fence_from='740', fence_to='2700')
-            K.block('BoundaryLeft', -60, 0, -1600, 360, K.WALL)
-            K.block('BoundaryRight', 4600, 4660, -1600, 360, K.METAL)
-            K.block('Ground', 0, 4600, 0, 300)
-            K.floor_title('TitleOutdoor', 140, -460, title)
-            for i, (a, b, y) in enumerate(walks):
-                K.catwalk(f'Bridge{i}', a, b, y)
-            for x in crates:
-                K.block(f'Cover{x}', x, x + 120, -95, 0, K.METAL)
-            for i, (a, b, y) in enumerate((walks[0], walks[2], walks[-1])):
-                camera(K, f'Watch{i}', b - 40, y - 110, 125, 36, 3.6 + i * .5)
-            door(K, 'FactoryDoor', 4220, 0, 'ENTRAR')
-        posts = [('bush', 580, 0), ('bush', 3650, 0), ('melee', 1030, 0), ('rifleman', 2140, 0),
-                 (aerial, 2420, -660), ('shield', 3870, 0), ('hound', 2820, 0, 2),
-                 ('sentinel', 3200, -580, 3), ('restorer', 3650, -310, 4)]
-        for a, b, y in (walks[1], walks[-1]):
-            posts.append(('shooter_high', (a + b) // 2, y))
-        yield (f'factory_outdoor_{suffix}.tscn', exterior, posts,
-               {'stage': '0', 'exit_path': 'NodePath("../FactoryDoor")'}, 200, 0.0)
-
-    interiors = [('DEPÓSITO', 1500, 2700, 180, 200, 'hound'),
-                 ('POZO DE EXTRACCIÓN', 820, 820, 3400, 3360, 'shield'),
-                 ('REFINERÍA', 2720, 1450, 3400, 200, 'rifleman')]
-    for suffix, (title, lo, hi, exit_x, start, patrol) in zip('def', interiors):
-        def interior(K, title=title, lo=lo, hi=hi, exit_x=exit_x):
-            indoor_shell(K, title)
-            K.block('Ground', 0, INDOOR_WIDTH, 0, 300, K.METAL)
-            indoor_floors(K, K.Tower(INDOOR_WIDTH, FLOOR), {2: (lo, lo + 360), 3: (hi, hi + 360)},
-                          {2: lo > 1200, 3: hi < 2000}, [(2070, 2460, 2), (340, 700, 3)])
-            for index, (x, y) in enumerate([(lo, 0), (hi, -440), (exit_x, -880)]):
-                left = 460 if x >= 1400 else 2540
-                K.catwalk(f'Overlook{index}', left, left + 420, y - 180)
-                camera(K, f'Eye{index}', left + 190, y - 360, 90, 48, 4.6)
-                camera(K, f'Gate{index}', x + 70, y - 360, 110, 35, 3.7)
-            door(K, 'BossDoor', exit_x, -880, 'GUARDIÁN')
-        posts = [('melee', 1320, 0), (patrol, 2050, 0), ('shooter', 2380, 0),
-                 ('rifleman', 450, -440), ('melee', 2010, -440), ('shooter', 3180, -440),
-                 ('shield', 1250, -880), ('shooter', 2350, -880), ('stinger', 1860, -1080, 2),
-                 ('hound', 730, -440, 3), ('restorer', 1740, -630, 4), ('sentinel', 2160, -1100, 5)]
-        yield (f'factory_indoor_{suffix}.tscn', interior, posts,
-               {'stage': '1', 'exit_path': 'NodePath("../BossDoor")'}, start, None)
-
-
 def main():
-    jobs = [
-        ("factory_outdoor.tscn", build_outdoor, OUTDOOR_SPAWNS, {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, 200, 0.0),
-        ("factory_outdoor_b.tscn", build_outdoor_b, OUTDOOR_B_SPAWNS, {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, 200, 0.0),
-        ("factory_outdoor_c.tscn", build_outdoor_c, OUTDOOR_C_SPAWNS, {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, 200, 0.0),
-        ("factory_indoor.tscn", build_indoor, INDOOR_SPAWNS, {"stage": "1", "exit_path": 'NodePath("../BossDoor")'}, 160, None),
-        ("factory_indoor_b.tscn", build_indoor_b, INDOOR_B_SPAWNS, {"stage": "1", "exit_path": 'NodePath("../BossDoor")'}, 3300, None),
-        ("factory_indoor_c.tscn", build_indoor_c, INDOOR_C_SPAWNS, {"stage": "1", "exit_path": 'NodePath("../BossDoor")'}, 160, None),
+    jobs = []
+    for theme, suffix in zip("abcdef", ["", "_b", "_c", "_d", "_e", "_f"]):
+        jobs.append((f"factory_outdoor{suffix}.tscn", lambda K, t=theme: outdoor_stage(K, t), outdoor_spawns(theme),
+                     {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, 200, 0.0))
+    for theme, suffix in zip("abcdef", ["", "_b", "_c", "_d", "_e", "_f"]):
+        start = 160
+        jobs.append((f"factory_indoor{suffix}.tscn", lambda K, t=theme: indoor_stage(K, t), indoor_spawns(theme),
+                     {"stage": "1", "exit_path": 'NodePath("../BossDoor")'}, start, None))
+    jobs += [
         ("factory_boss.tscn", build_boss, [], {"stage": "2", "spawner_path": 'NodePath("../BossSpawner")', "right_portal_x": f"{ARENA_WIDTH - 250}"}, 200, None),
         ("tower_finale.tscn", build_tower, [], {"stage": "3", "spawner_path": 'NodePath("../BossSpawner")', "sun_position": K_vec(ARENA_WIDTH - 450, 0)}, 200, None),
     ]
-    jobs.extend(district_jobs())
     import sys
     for filename, build, spawns, props, player_x, background in jobs:
-        if '--districts-only' in sys.argv and not filename.endswith(('_d.tscn', '_e.tscn', '_f.tscn')):
+        if len(sys.argv) > 1 and not any(arg in filename for arg in sys.argv[1:]):
             continue
         K = importlib.reload(level_kit)
         scene(K, props, spawns, build, player_x, background=background)

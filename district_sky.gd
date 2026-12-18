@@ -8,7 +8,7 @@ var row: int
 var accent: Color
 
 static func install(scene: Node) -> void:
-	if not RunState.active or RunState.current.y not in range(1, 6) or scene.has_node("DistrictSky"):
+	if not RunState.active or RunState.zone(RunState.current.y) not in range(1, 6) or scene.has_node("DistrictSky"):
 		return
 	var layer := CanvasLayer.new()
 	layer.layer = -50
@@ -17,7 +17,7 @@ static func install(scene: Node) -> void:
 	layer.add_child(new())
 
 func _ready() -> void:
-	row = RunState.current.y
+	row = RunState.zone(RunState.current.y)
 	accent = RunState.DISTRICT_COLORS[row]
 	get_viewport().size_changed.connect(queue_redraw)
 	var dust := CPUParticles2D.new()

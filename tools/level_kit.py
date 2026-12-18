@@ -55,7 +55,7 @@ class Scene:
         for node in self.nodes:
             out.append(node)
             out.append("")
-        Path(path).write_text("\n".join(out))
+        Path(path).write_text("\n".join(out), encoding="utf-8", newline="\n")
 
 
 def vec(x, y):

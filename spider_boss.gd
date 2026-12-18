@@ -774,3 +774,7 @@ func _draw_leg(index: int, o: Vector2, far: bool) -> void:
 		drawer.draw_line(knee, snapped, color.darkened(0.3), 6.0)
 		if not far and int(clock * 7.0 + index) % 5 == 0:
 			drawer.draw_circle(snapped, 4.0, Color(1.0, 0.8, 0.4))
+
+# La araña es demasiado grande para los pisos de la arena: no se teletransporta.
+func perches() -> Array:
+	return []
