@@ -312,7 +312,6 @@ const DAMAGE_SPIN := 2
 const DAMAGE_LIGHT_CHARGED_AIR := 3
 const DAMAGE_HEAVY_GROUND := 3
 const DAMAGE_UPPERCUT := 3
-const DAMAGE_WALL_EXPLOSION := 2
 
 @export var max_speed := 400.0
 # Velocidad horizontal que se puede ganar en el aire con el stick (la de antes de subir la de caminar).
@@ -460,8 +459,6 @@ const SSS_RANK := 6
 @export var hurt_invulnerability_time := 1.0
 @export var hurt_control_lock_time := 0.25
 @export var hurt_knockback := Vector2(380.0, -320.0)
-@export var wall_explosion_radius := 60.0
-@export var wall_explosion_duration := 0.3
 @export var wallride_speed := 430.0
 # El wallride sube siempre la misma distancia desde donde tocas la pared, aunque mantengas o sueltes el dash.
 @export var wallride_distance := 120.0
@@ -619,6 +616,11 @@ var invulnerability_timer := 0.0
 var hurt_lock_timer := 0.0
 var wall_cling_timer := 0.0
 var wall_embedded := false
+const HEAVY_SCRAPE_FX_INTERVAL := 0.04
+# Heavy aéreo contra una pared: ya no se clava, raspa la pared hasta el suelo soltando chispas.
+var heavy_wall_scraping := false
+var heavy_scrape_fx_timer := 0.0
+var heavy_scrape_last := Vector2.ZERO
 var wallride_active := false
 var wallride_risen := 0.0
 var wallride_target := 0.0
@@ -938,7 +940,7 @@ func _physics_process(delta: float) -> void:
 	if attack_mode == ATTACK_HEAVY and is_on_floor():
 		_land_heavy_attack_on_floor()
 	elif attack_mode == ATTACK_HEAVY and is_on_wall():
-		_embed_heavy_attack_in_wall()
+		_scrape_heavy_attack_on_wall(delta)
 
 	_try_start_mantle(move_input)
 
@@ -2524,9 +2526,8 @@ func try_soul_execution(target: Node2D) -> bool:
 	heavy_trajectory = HEAVY_ARC
 	global_position = destination
 	Fx.jade_splash(get_parent(), from + Vector2(0, -14), Vector2.UP, 0.35)
-	# Recall contra un guardián OPEN (antes un crítico): el mismo machacado que el pesado. Contra un enemigo
-	# normal OPEN el recall sigue siendo una ejecución completa.
-	_queue_execution(core, core.boss and core.open_time > 0.0 and not core.dying and not core.final_open)
+	# Recall contra un núcleo OPEN (antes un crítico): el mismo critical rush que el pesado.
+	_queue_execution(core)
 	Stats.add("soul_executions")
 	return true
 
@@ -3529,6 +3530,8 @@ func _start_heavy_attack(allow_uppercut: bool = true) -> void:
 		_face_attack_input()
 
 	attack_mode = ATTACK_HEAVY
+	heavy_wall_scraping = false
+	heavy_scrape_fx_timer = 0.0
 	Sfx.play("swing_heavy", 0.0, 0.92)
 	_consume_riposte()
 	attack_timer = 0.0
@@ -4330,7 +4333,7 @@ func _hit_area(area: Area2D) -> void:
 	if attack_mode in [ATTACK_HEAVY, ATTACK_HEAVY_GROUND, ATTACK_UPPERCUT]:
 		var core: Node2D = area.get_node_or_null("RubyCore")
 		if core != null and core.claim(self):
-			_queue_execution(core, core.open_time > 0.0 and not core.dying and not core.final_open)
+			_queue_execution(core)
 			return
 
 	if attack_mode == ATTACK_SLASH and area.has_method("try_block") and area.try_block(global_position):
@@ -4487,26 +4490,35 @@ func _is_wall_sliding() -> bool:
 func _is_attack_active() -> bool:
 	return attack_mode != ATTACK_NONE
 
-func _embed_heavy_attack_in_wall() -> void:
-	Stats.add("wall_embeds")
-	# El cuchillo se clava en la pared: explosión en área y Rengar queda fijo, sin deslizarse.
+func _scrape_heavy_attack_on_wall(delta: float) -> void:
+	# El heavy aéreo que choca con una pared no se clava: sigue cayendo pegado a ella (el arco empuja
+	# contra la pared) hasta el suelo, donde aterriza con su onda de siempre. Metal contra metal: un
+	# chispazo y un clang al tocarla y un reguero de chispas mientras raspa.
 	var normal := int(sign(get_wall_normal().x))
 	if normal == 0:
 		normal = -facing
-	_cancel_attack_for_chain()
-	_stop_sprint()
-	long_jump_active = false
-	frontflip_active = false
-	backflip_active = false
-	wall_cling_timer = 0.0
-	wall_embedded = true
-	wall_embed_normal = normal
-	wall_contact_direction = normal
-	wall_visual_direction = normal
-	facing = -normal
-	_update_facing_visual()
-	velocity = Vector2.ZERO
-	_trigger_wall_explosion(global_position + Vector2(-normal * 12.0, -16.0))
+	var contact := global_position + Vector2(-normal * 11.0, -18.0)
+	if not heavy_wall_scraping:
+		heavy_wall_scraping = true
+		Stats.add("wall_embeds")
+		Sfx.play("block", 1.0, 0.72)
+		Sfx.play("knife_hit", -2.0, 0.8)
+		Fx.metal_scrape(get_parent(), contact, normal, 1.6)
+		_camera_kick(0.1, 0.012)
+		heavy_scrape_fx_timer = HEAVY_SCRAPE_FX_INTERVAL
+		heavy_scrape_last = contact
+		return
+	# El surco sigue al filo frame a frame; las chispas salen a ráfagas.
+	var wall_point := Vector2(contact.x - normal * 2.0, contact.y)
+	Fx.scrape_streak(get_parent(), Vector2(wall_point.x, heavy_scrape_last.y), wall_point)
+	heavy_scrape_last = contact
+	heavy_scrape_fx_timer -= delta
+	if heavy_scrape_fx_timer <= 0.0:
+		heavy_scrape_fx_timer = HEAVY_SCRAPE_FX_INTERVAL
+		Fx.metal_scrape(get_parent(), contact, normal, 1.0)
+
+func is_heavy_scraping_wall() -> bool:
+	return heavy_wall_scraping and attack_mode == ATTACK_HEAVY and is_on_wall()
 
 func _apply_wall_embedded_movement(move_input: float) -> void:
 	# Empuja levemente contra la pared para seguir en contacto; sin gravedad ni deslizamiento.
@@ -4520,56 +4532,6 @@ func _apply_wall_embedded_movement(move_input: float) -> void:
 		# Pulsar hacia fuera de la pared suelta el cuchillo.
 		wall_embedded = false
 		velocity = Vector2(wall_embed_normal * 60.0, 0.0)
-
-func _trigger_wall_explosion(center: Vector2) -> void:
-	var circle := CircleShape2D.new()
-	circle.radius = wall_explosion_radius
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = circle
-	query.transform = Transform2D(0.0, center)
-	query.collision_mask = hitbox.collision_mask
-	query.collide_with_areas = true
-	query.collide_with_bodies = false
-	for result in get_world_2d().direct_space_state.intersect_shape(query, 32):
-		var target: Object = result.collider
-		if target and target.has_method("take_hit") and target.visible:
-			var direction: int = 1 if target.global_position.x >= center.x else -1
-			target.take_hit(center, direction, DAMAGE_WALL_EXPLOSION)
-			Fx.impact(get_parent(), _get_target_center(target), Fx.GOLD, 1.2)
-			_apply_hitstop(hitstop_heavy)
-	_spawn_wall_explosion_visual(center)
-
-func _spawn_wall_explosion_visual(center: Vector2) -> void:
-	var level := get_parent()
-	var burst := Node2D.new()
-	level.add_child(burst)
-	burst.global_position = center
-	var tween := burst.create_tween().set_parallel(true)
-	var duration: float = wall_explosion_duration
-
-	if show_hitbox_debug:
-		# Modo hitboxes: muestra el área exacta de la explosión.
-		var area := Polygon2D.new()
-		area.polygon = _circle_points(wall_explosion_radius, 24)
-		area.color = Color(0.35, 0.86, 1.0, 0.35)
-		burst.add_child(area)
-		tween.tween_property(area, "modulate:a", 0.0, duration)
-		tween.chain().tween_callback(burst.queue_free)
-		return
-
-	# Discreto: chispa de impacto contra la pared y un poco de polvo (el daño en área no cambia).
-	burst.queue_free()
-	var wall_side := -wall_embed_normal
-	var contact := center + Vector2(wall_side * 12.0, 0.0)
-	Fx.impact(level, contact, Fx.GOLD, 0.8)
-	PixelFx.play(level, "bullet_impact", contact, 0.9, [Fx.DUST.darkened(0.4), Fx.DUST, Color.WHITE], {"rotation": PI if wall_side > 0 else 0.0, "speed": 1.4, "z": 6})
-
-func _circle_points(radius: float, segments: int) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for index in range(segments):
-		var angle: float = TAU * index / segments
-		points.append(Vector2(cos(angle), sin(angle)) * radius)
-	return points
 
 func _bounce_out_of_heavy_attack(hit_enemy: bool = false) -> void:
 	if attack_mode != ATTACK_HEAVY:
@@ -4802,6 +4764,10 @@ func _respawn_player() -> void:
 # ---------- Ejecución del Ruby: bloqueo local breve, sin pausar el resto del combate.
 
 func _queue_execution(core: Node2D, rush := false) -> void:
+	# Todo núcleo OPEN con vida (lo que antes era un crítico) se resuelve con el critical rush, venga del
+	# heavy, del uppercut, del recall de la lanza o de cualquier otro camino. DYING y el remate final del
+	# guardián siguen siendo ejecuciones directas; Wrath of Nature va por su propio camino (complete_wrath).
+	rush = rush or _core_takes_rush(core)
 	rush_hits = 0 if rush else -1
 	rush_lethal = false
 	rush_next = 0.0
@@ -4849,6 +4815,11 @@ func _begin_execution() -> void:
 		_update_rush_hint()
 		# El pesado que conecta ya es el primer golpe del machacado.
 		_rush_strike(0)
+
+func _core_takes_rush(core: Node2D) -> bool:
+	if not core.has_method("rush_strike") or not core.has_method("enter_dying"):
+		return false
+	return core.open_time > 0.0 and not core.dying and not core.final_open
 
 func _update_rush_hint() -> void:
 	if not is_instance_valid(rush_hint) or not is_instance_valid(execution_core):

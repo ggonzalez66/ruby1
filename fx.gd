@@ -293,6 +293,53 @@ static func jade_blast(parent: Node, point: Vector2, size: float = 1.0) -> Anima
 static func _palette(color: Color) -> Array[Color]:
 	return [color.darkened(0.65), color, color.lightened(0.7)]
 
+# Metal contra metal (heavy aéreo raspando una pared): chispas blancas y doradas que saltan hacia fuera
+# de la pared y caen, más un destello PixelFX. away: 1 si la pared queda a la izquierda (chispas a la
+# derecha), -1 al revés.
+const SPARK_COLORS: Array[Color] = [Color(1.0, 1.0, 0.92), Color(1.0, 0.86, 0.4), Color(1.0, 0.6, 0.18)]
+
+static func metal_scrape(parent: Node, point: Vector2, away: int, size: float = 1.0) -> void:
+	var burst := _spawn(parent, point)
+	burst.name = "MetalScrape"
+	burst.z_index = 6
+	var count := int(round(4 + 6 * size))
+	var duration := 0.16 + 0.1 * size
+	var tween := burst.create_tween().set_parallel(true)
+	for index in range(count):
+		var spark := Line2D.new()
+		var length := randf_range(5.0, 11.0) * size
+		var angle := randf_range(-1.25, 0.35)
+		var direction := Vector2(cos(angle) * away, sin(angle))
+		spark.points = PackedVector2Array([Vector2.ZERO, -direction * length])
+		spark.width = randf_range(1.2, 2.2)
+		spark.default_color = SPARK_COLORS[index % SPARK_COLORS.size()]
+		spark.position = Vector2(0, randf_range(-6.0, 6.0) * size)
+		burst.add_child(spark)
+		var travel := direction * randf_range(26.0, 70.0) * size + Vector2(0, randf_range(10.0, 26.0))
+		var life := duration * randf_range(0.7, 1.2)
+		tween.tween_property(spark, "position", spark.position + travel, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(spark, "modulate:a", 0.0, life * 0.6).set_delay(life * 0.4)
+	tween.chain().tween_callback(burst.queue_free)
+	if size >= 1.0:
+		var flash: Array[Color] = [Color(0.35, 0.3, 0.25), Color(1.0, 0.85, 0.45), Color(1.0, 1.0, 0.95)]
+		PixelFx.play(parent, "hit_spark", point, clampf(size * 0.9, 0.8, 2.0), flash, {"rotation": 0.0 if away > 0 else PI, "speed": 1.6, "z": 6})
+
+# Surco incandescente que deja el filo al raspar la pared: una línea al rojo que se enfría y se apaga.
+static func scrape_streak(parent: Node, from: Vector2, to: Vector2) -> void:
+	var line := Line2D.new()
+	line.name = "MetalScrapeStreak"
+	line.points = PackedVector2Array([from, to])
+	line.width = 3.0
+	line.default_color = Color(1.0, 0.95, 0.75)
+	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	line.z_index = 4
+	parent.add_child(line)
+	var tween := line.create_tween()
+	tween.tween_property(line, "default_color", Color(1.0, 0.45, 0.12, 0.85), 0.12)
+	tween.tween_property(line, "default_color", Color(0.55, 0.12, 0.05, 0.0), 0.35)
+	tween.tween_callback(line.queue_free)
+
 # Texto flotante que sube y se desvanece.
 static func text(parent: Node, point: Vector2, message: String, color: Color) -> void:
 	var label := Label.new()

@@ -32,7 +32,7 @@ const ACHIEVEMENTS := [
 	["idle_seconds", 180, "Contemplando la jungla", "3 minutos quieto"],
 	["running_seconds", 240, "Sonic estaría orgulloso", "4 minutos corriendo"],
 	["deaths", 15, "Morir es entrenar", "Muere 15 veces"],
-	["wall_embeds", 20, "Pared de mantequilla", "Clava el cuchillo en 20 paredes"],
+	["wall_embeds", 20, "Chispas en la pared", "Raspa 20 paredes con el pesado aéreo"],
 	["ferocity_sss", 1, "Supremacía felina", "Alcanza Ferocity SSS"],
 ]
 # Medallas especiales (ver medals()).

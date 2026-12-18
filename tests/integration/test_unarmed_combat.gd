@@ -200,12 +200,15 @@ func _run() -> void:
 	target.ruby_core.register_parry()
 	await tap("heavy_attack")
 	var captured: bool = player.execution_core != null
+	var rushed: bool = player.rush_hits >= 0
 	for _i in range(60):
 		await frames(1)
 		captured = captured or player.execution_core != null
+		rushed = rushed or player.rush_hits >= 0
 		if target.ruby_core.broken:
 			break
-	check(captured and target.ruby_core.broken and not target.visible, "Parry + pesado de Viridy ejecuta un OPEN con vida llena")
+	# Un OPEN con vida llena ya no se ejecuta de golpe: es un critical rush (sin machacar, solo daña).
+	check(captured and rushed and not target.ruby_core.broken and target.visible and target.current_health < 100, "Parry + pesado de Viridy sobre un OPEN con vida llena abre el critical rush (vida %d)" % target.current_health)
 	target.queue_free()
 	# El pesado que deja a cero no ejecuta en el mismo impacto: primero DYING, luego otro pesado.
 	await reset()

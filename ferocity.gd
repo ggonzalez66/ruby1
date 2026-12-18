@@ -66,7 +66,7 @@ const STAT_EVENTS := {
 	"backflips": [10.0, "BACKFLIP"],
 	"bunnyhops": [8.0, "BUNNYHOP"],
 	"running_walljumps": [9.0, "RUNNING WALLJUMP"],
-	"wall_embeds": [25.0, "EMPALADO"],
+	"wall_embeds": [25.0, "CHISPAZO"],
 	"mantles": [6.0, ""],
 	"dummies_killed": [20.0, "CAZADO"],
 }

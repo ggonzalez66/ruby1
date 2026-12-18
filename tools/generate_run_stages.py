@@ -20,6 +20,10 @@ import importlib
 import level_kit
 
 FLOOR = 440
+# Las paredes trepables que cuelgan (pozos, pilares) terminan a esta altura sobre el piso de abajo: los
+# bunnyhops, el full hop y el salto largo + frontflip pasan por debajo sin tocarlas; para trepar hay que
+# subir con doble salto y engancharse.
+SHAFT_CLEARANCE = 180
 
 
 AIR_KINDS = ("flyer", "stinger", "restorer", "bush", "hawk")
@@ -435,8 +439,8 @@ def indoor_stage(K, theme):
                     K.catwalk(f"F{floor - 1}Step{a}_{step}", s0, s1, y_top)
             else:
                 # Pozo de walljumps: paredes trepables a ambos lados, con entrada abajo.
-                K.block(f"F{floor - 1}ShaftL{a}", a - 40, a, y + 60, base - 150, K.CLIMB_WALL)
-                K.block(f"F{floor - 1}ShaftR{a}", b, b + 40, y + 60, base - 150, K.CLIMB_WALL)
+                K.block(f"F{floor - 1}ShaftL{a}", a - 40, a, y + 60, base - SHAFT_CLEARANCE, K.CLIMB_WALL)
+                K.block(f"F{floor - 1}ShaftR{a}", b, b + 40, y + 60, base - SHAFT_CLEARANCE, K.CLIMB_WALL)
                 # Vapor en el fondo del pozo: atajo de subida para quien lo calcule.
                 hazard(K, f"F{floor - 1}Geyser{a}", "steam", (a + b) / 2, base, (90, 400), period=3.2, phase=floor * 0.7, active=0.8, damage=6, launch=1150)
     # Recintos: dos en pisos bajos (más seguros) y tres arriba, entre prensas y sierras (arriesgados).
@@ -575,8 +579,8 @@ def build_arena(K, tower_top):
     # Cubiertas laterales: se sube por el pozo entre la pared exterior y un pilar trepable (walljumps).
     K.block("DeckLeft", 386, 1150, deck_y, deck_y + 40, K.METAL)
     K.block("DeckRight", W - 1150, W - 386, deck_y, deck_y + 40, K.METAL)
-    K.block("ShaftPillarLeft", 346, 386, deck_y, -150, K.CLIMB_WALL)
-    K.block("ShaftPillarRight", W - 386, W - 346, deck_y, -150, K.CLIMB_WALL)
+    K.block("ShaftPillarLeft", 346, 386, deck_y, -SHAFT_CLEARANCE, K.CLIMB_WALL)
+    K.block("ShaftPillarRight", W - 386, W - 346, deck_y, -SHAFT_CLEARANCE, K.CLIMB_WALL)
     # Plataformas bajas para no depender solo de los pozos.
     for name, a, b, y in (("PlatLowL", 1300, 1520, -200), ("PlatLowR", W - 1520, W - 1300, -200),
                           ("PlatMid", cx - 200, cx + 200, -330)):

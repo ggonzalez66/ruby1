@@ -136,17 +136,17 @@ style = 5
 one_way = true
 
 [node name="F1ShaftL5030" type="StaticBody2D" parent="."]
-position = Vector2(5010, -265)
+position = Vector2(5010, -280)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 230)
+size = Vector2(40, 200)
 style = 4
 
 [node name="F1ShaftR5030" type="StaticBody2D" parent="."]
-position = Vector2(5396, -265)
+position = Vector2(5396, -280)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 230)
+size = Vector2(40, 200)
 style = 4
 
 [node name="F1Geyser5030" type="Area2D" parent="."]
@@ -206,17 +206,17 @@ size = Vector2(1779, 60)
 style = 5
 
 [node name="F2ShaftL847" type="StaticBody2D" parent="."]
-position = Vector2(827, -705)
+position = Vector2(827, -720)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 230)
+size = Vector2(40, 200)
 style = 4
 
 [node name="F2ShaftR847" type="StaticBody2D" parent="."]
-position = Vector2(1213, -705)
+position = Vector2(1213, -720)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 230)
+size = Vector2(40, 200)
 style = 4
 
 [node name="F2Geyser847" type="Area2D" parent="."]
@@ -308,17 +308,17 @@ style = 5
 one_way = true
 
 [node name="F3ShaftL4168" type="StaticBody2D" parent="."]
-position = Vector2(4148, -1145)
+position = Vector2(4148, -1160)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 230)
+size = Vector2(40, 200)
 style = 4
 
 [node name="F3ShaftR4168" type="StaticBody2D" parent="."]
-position = Vector2(4534, -1145)
+position = Vector2(4534, -1160)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 230)
+size = Vector2(40, 200)
 style = 4
 
 [node name="F3Geyser4168" type="Area2D" parent="."]

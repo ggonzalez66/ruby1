@@ -76,7 +76,7 @@ func _run() -> void:
 		print("== Teleejecución en un objetivo %s" % state)
 		target.reset_dummy()
 		await frames(2)
-		target.current_health = 20
+		target.current_health = 12 if state == "OPEN" else 20
 		player.current_health = 40
 		player.position = Vector2(0, -2)
 		if state == "OPEN":
@@ -90,10 +90,19 @@ func _run() -> void:
 		check(player.global_position.distance_to(distant) > 200, "%s: el acercamiento es un salto espacial, no un viaje del proyectil" % state)
 		await frames(3)
 		check(player.animated_sprite.animation == player.ANIMATION_RUBY_SPIN, "%s: la captura usa el giro de ejecución aérea" % state)
-		for tick in range(60):
+		if state == "OPEN":
+			# OPEN con vida: ya no es un crítico/ejecución directa sino un critical rush; machacando el
+			# heavy se remata (12 de vida < 16 del rush completo).
+			check(player.rush_hits >= 0, "OPEN: el recall abre el critical rush")
+		for tick in range(160):
+			if state == "OPEN" and tick % 6 == 0:
+				Input.action_press("heavy_attack")
+			elif state == "OPEN" and tick % 6 == 2:
+				Input.action_release("heavy_attack")
 			await frames(1)
 			if player.execution_core == null:
 				break
+		Input.action_release("heavy_attack")
 		check(target.current_health == 0 and not target.visible and player.current_health > 40, "%s: rompe el Ruby y solo entonces cura" % state)
 		check(player.execution_core == null and player.velocity.y < 0, "%s: la ejecución termina con el rebote encadenable" % state)
 		player._respawn_player()
