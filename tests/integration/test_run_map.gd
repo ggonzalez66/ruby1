@@ -58,6 +58,8 @@ func kill_bosses(director: Node) -> void:
 		boss.ruby_core.complete(player())
 
 func _run() -> void:
+	# La carrera del sol guarda récords: en una carpeta de pruebas, no en la del jugador.
+	load("res://sun_race.gd").storage_dir = "user://test_records"
 	# La fábrica original en cada fase: las variantes se prueban en test_level_variants.
 	root.get_node("RunState").layout_variants = false
 	root.size = Vector2i(1152, 648)

@@ -36,6 +36,8 @@ func pixel_sprites(parent: Node, sheet: String) -> Array:
 	return parent.get_children().filter(func(n): return n is AnimatedSprite2D and String(n.name).begins_with("PixelFx_" + sheet))
 
 func _run() -> void:
+	# La carrera del sol guarda récords: en una carpeta de pruebas, no en la del jugador.
+	load("res://sun_race.gd").storage_dir = "user://test_records"
 	# Todas las cámaras colocadas: las variantes de nivel se prueban aparte.
 	load("res://run_encounter.gd").layout_variants = false
 	root.size = Vector2i(1152, 648)
@@ -245,30 +247,28 @@ func sun_world() -> void:
 	check(load("res://run_state.gd").PARKOUR_SCENE == "res://sun_world.tscn", "el sol lleva al mundo espiritual")
 	await open("res://sun_world.tscn")
 	var level := current_scene
-	var checkpoints := get_nodes_in_group(&"checkpoints")
-	var floors := {}
-	for checkpoint in checkpoints:
-		floors[int(round(-checkpoint.global_position.y / 640.0))] = true
-	check(floors.size() >= 7, "seis pisos de plataformeo y el del Ruby (%d pisos con checkpoint)" % floors.size())
+	# La carrera horizontal contra el León Blanco (test_sun_race.gd prueba las reglas de la carrera).
 	var ruby: Node2D = level.get_node("Ruby1")
-	var top_y := 0.0
-	for checkpoint in checkpoints:
-		top_y = minf(top_y, checkpoint.global_position.y)
-	check(is_equal_approx(ruby.global_position.x, 1600.0) and ruby.global_position.y < top_y, "el Ruby, en el centro del último piso")
-	var thorns: Array = level.get_children().filter(func(n): return n.get_script() == load("res://hazard.gd"))
+	check(level.get_node("BoundaryRight").global_position.x > 15000.0 and ruby.global_position.x > 15000.0, "circuito horizontal con el Ruby al final")
+	check(level.has_node("SunRace"), "la carrera contra el León Blanco")
 	var lava := get_nodes_in_group(&"lava")
-	check(thorns.is_empty() and lava.size() >= 6, "sin pinchos: %d tramos de lava y géiseres" % lava.size())
-	check(get_nodes_in_group(&"falling_platforms").size() >= 20, "plataformas que se caen (%d)" % get_nodes_in_group(&"falling_platforms").size())
+	check(lava.size() >= 4, "lava y géiseres (%d)" % lava.size())
+	check(get_nodes_in_group(&"falling_platforms").size() >= 5, "plataformas que se caen (%d)" % get_nodes_in_group(&"falling_platforms").size())
+	var kinds := {}
+	for hazard in get_nodes_in_group(&"factory_hazards"):
+		kinds[hazard.kind] = true
+	check(kinds.has("saw") and kinds.has("steam") and kinds.has("crusher"), "sierras, vapor y prensas de la fábrica (%s)" % str(kinds.keys()))
 	var spirits: Array = get_nodes_in_group(&"training_dummies").filter(func(n): return n.aerial)
-	check(spirits.size() >= 18, "espíritus para rebotar (%d)" % spirits.size())
-	# La lava devuelve al checkpoint sin quitar vida.
+	check(spirits.size() >= 5, "espíritus para rebotar (%d)" % spirits.size())
+	# La lava quema y te devuelve al checkpoint.
 	var hero := player()
 	await frames(5)
 	hero.current_health = 100
+	hero.invulnerability_timer = 0.0
 	var pool: Area2D = lava.filter(func(n): return n.get_script() == load("res://lava.gd"))[0]
 	hero.global_position = pool.global_position + Vector2(0, 30)
 	await frames(4)
-	check(hero.global_position.distance_to(hero.spawn_position) < 2.0 and hero.current_health == 100, "la lava te devuelve al checkpoint sin quitar vida")
+	check(hero.global_position.distance_to(hero.spawn_position) < 2.0 and hero.current_health < 100, "la lava quema y te devuelve al checkpoint (vida %d)" % hero.current_health)
 	# Géiser: la zona de daño dura lo que la columna de fuego que se ve.
 	var geyser: Area2D = lava.filter(func(n): return n.get_script() == load("res://lava_geyser.gd"))[0]
 	hero.global_position = geyser.global_position + Vector2(-200, -100)

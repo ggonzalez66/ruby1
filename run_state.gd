@@ -68,6 +68,8 @@ var cells := {}
 var visited := {}
 var current := Vector2i(3, 0)
 var fights_cleared := 0
+# Resultado de la carrera al Ruby contra el León Blanco (sun_race.gd): tiempo, si ganaste y la vida.
+var sun_race: Dictionary = {}
 # Vida guardada entre escenas (-1 = llena).
 var health := -1
 var max_health := 100
@@ -103,6 +105,7 @@ func start_run(seed_value: int = -1) -> void:
 	active = true
 	finished = false
 	fights_cleared = 0
+	sun_race = {}
 	layout_decks.clear()
 	health = -1
 	map_seed = seed_value if seed_value >= 0 else randi()
@@ -272,6 +275,9 @@ func finish_victory(screen: Node) -> void:
 	screen.title_text = "¡RUN COMPLETADA!"
 	screen.title_label.text = screen.title_text
 	screen.message_text = "Llegaste al Ruby1 · Enfrentamientos superados: %d" % fights_cleared
+	if not sun_race.is_empty():
+		screen.message_text += "\nCarrera al Ruby: %.1f s · %s" % [float(sun_race.get("time", 0.0)),
+			"le ganaste al León Blanco" if sun_race.get("won", false) else "el León Blanco llegó primero (%.1f s)" % float(sun_race.get("lion_time", 0.0))]
 	screen.show_custom_buttons([["Volver al Árbol Madre", return_to_hub], ["Menú principal", go_to_main_menu]])
 	abort_run()
 

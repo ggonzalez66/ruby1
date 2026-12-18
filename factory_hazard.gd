@@ -2,9 +2,10 @@ extends Area2D
 
 # Piezas de la fábrica para las etapas de speedrun: la movilidad tiene desafío sin llenar la sala de
 # enemigos. Solo afectan a Viridy (no a los enemigos).
-#   steam   · respiradero de vapor: NO daña. Al tocarlo suelta un chorro que lanza a Viridy hacia arriba
-#             (y le devuelve el salto aéreo): es un elemento de plataformeo, no un peligro. Funciona
-#             caminando o corriendo; el dash lo atraviesa sin activarlo (ruta alternativa).
+#   steam   · respiradero de vapor: NO daña. Funciona como un jump pad: al pisar la rejilla (a ras de
+#             suelo, caminando, corriendo o al aterrizar) suelta un chorro que lanza a Viridy hacia arriba
+#             y le devuelve el salto aéreo. Pasar saltando por encima no lo activa; el dash lo atraviesa
+#             sin activarlo (ruta alternativa).
 #   laser   · barrera eléctrica entre dos postes que se enciende y se apaga.
 #   crusher · prensa que cae de golpe sobre su franja y vuelve a subir. Encima de la cabeza tiene una
 #             plataforma atravesable para subirse y dejarse llevar.
@@ -36,6 +37,9 @@ const CRUSHER_HEAD := 50.0
 const STEAM_BURST := 0.55
 const STEAM_COOLDOWN := 0.3
 const SAW_DEFLECT_BOOST := 1.45
+# Vapor: alto del sensor sobre la rejilla y margen de los pies (origen de Viridy en los pies).
+const STEAM_PAD_HEIGHT := 18.0
+const STEAM_FEET_MARGIN := 12.0
 
 var clock := 0.0
 var shape: CollisionShape2D
@@ -145,9 +149,9 @@ func _update_shape() -> void:
 			shape.position = Vector2(0, head_top + CRUSHER_HEAD - 15.0)
 			shape.disabled = crusher_drop() < 0.6
 		"steam":
-			# Zona que se toca: la boca del respiradero.
-			rect.size = Vector2(size.x * 0.8, 70.0)
-			shape.position = Vector2(0, -35.0)
+			# Zona que se pisa: solo la rejilla, a ras de suelo (jump pad).
+			rect.size = Vector2(size.x * 0.8, STEAM_PAD_HEIGHT)
+			shape.position = Vector2(0, -STEAM_PAD_HEIGHT * 0.5)
 			shape.disabled = false
 		_:
 			rect.size = Vector2(size.x, size.y)
@@ -175,6 +179,8 @@ func _physics_process(delta: float) -> void:
 		if kind == "steam":
 			if dash_passers.has(body):
 				continue
+			if not _feet_on_pad(body):
+				continue
 			if body.get("dash_timer") != null and body.dash_timer > 0.0:
 				# Entró en dash: lo atraviesa entero aunque el dash termine encima.
 				dash_passers.append(body)
@@ -189,6 +195,13 @@ func _physics_process(delta: float) -> void:
 		if kind == "crusher":
 			from = Vector2(body.global_position.x, body.global_position.y - 80.0)
 		body.take_damage(damage, from)
+
+# Los pies tienen que estar sobre la rejilla y no subiendo: saltar por encima no lo activa.
+func _feet_on_pad(body: Node2D) -> bool:
+	if body.global_position.y < global_position.y - STEAM_FEET_MARGIN:
+		return false
+	var v = body.get("velocity")
+	return v == null or v.y >= -20.0
 
 func _update_dash_passers() -> void:
 	if dash_passers.is_empty():
