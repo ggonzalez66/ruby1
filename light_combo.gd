@@ -1,11 +1,11 @@
 extends Node2D
 
-# Combo ligero de Viridy (3 zarpazos + 2 patadas) con startup / active / recovery, y el Aim de la lanza jade.
+# Combo ligero de Viridy (2 zarpazos, rodillazo y patada) con startup / active / recovery, y el Aim de la lanza jade.
 # El pesado no vive aquí: es la embestida de movimiento.gd. Un pesado pulsado durante un ligero espera a su
 # recovery; dentro del recovery lo cancela al instante.
 const MODE := 8
 const CHAIN_WINDOW := 0.55
-const KICK_COLOR := Color(0.62, 1.0, 0.78)
+const KICK_ADVANCE := 155.0
 const AIM_LENGTH := 420.0
 const THROW_SPEED := 1300.0
 # Enfriamiento que llena el anillo de la mira.
@@ -47,9 +47,9 @@ static func hit(kind: String, damage: int, frames: Vector3i, reach: float, heigh
 		"stagger": stagger, "push": push}
 
 static func chain() -> Array:
-	# Dos zarpazos, rodillazo y dos patadas.
+	# Dos zarpazos, rodillazo y patada final.
 	return [hit("claw", 1, Vector3i(2, 3, 5), 80, 80), hit("claw", 1, Vector3i(2, 3, 5), 80, 80), hit("knee", 2, Vector3i(3, 4, 6), 96, 90, 0.25, 260),
-		hit("kick", 2, Vector3i(3, 4, 7), 118, 65, 0.35, 340), hit("kick", 2, Vector3i(4, 5, 8), 132, 75, 0.5, 440)]
+		hit("kick", 2, Vector3i(4, 5, 8), 132, 75, 0.5, 440)]
 
 func _ready() -> void:
 	player = get_parent()
@@ -96,10 +96,7 @@ func tick(delta: float) -> void:
 
 func _advance(previous: float) -> void:
 	if previous < startup and elapsed >= startup:
-		Sfx.play("swing_light", 0.0, [1.0, 1.0, 1.12, 0.94, 0.88][step])
-		# Rodillazo y patadas: un barrido de PixelFX que ocupa justo su zona de golpe.
-		if move.kind != "claw":
-			Fx.kick_arc(player, attack_rect(), player.facing, KICK_COLOR)
+		Sfx.play("swing_light", 0.0, [1.0, 1.0, 1.12, 0.88][step])
 	# Revisar todo el intervalo: un frame largo no puede saltarse la ventana de daño.
 	if elapsed >= startup and previous < startup + active_time:
 		_strike()
@@ -163,6 +160,8 @@ func apply_movement(delta: float, horizontal: float) -> void:
 		player._apply_sprint_movement(horizontal, delta)
 	else:
 		player.velocity.x = move_toward(player.velocity.x, horizontal * player.max_speed * 0.45, player.ground_acceleration * delta)
+	if phase == Phase.ACTIVE and move.kind != "claw" and horizontal * player.facing >= 0.0:
+		player.velocity.x = player.facing * maxf(player.velocity.x * player.facing, KICK_ADVANCE)
 	if player.is_on_floor():
 		player.velocity.y = 0.0
 	elif air_stall:

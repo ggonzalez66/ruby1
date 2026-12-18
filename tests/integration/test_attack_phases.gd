@@ -59,7 +59,7 @@ func _run() -> void:
 	arena.add_child(target)
 	await frames(2)
 	var w = player.combo
-	check(w.chain().size() == 5 and w.chain()[1].kind == "claw" and w.chain()[2].kind == "knee" and w.chain()[3].kind == "kick" and w.chain()[4].kind == "kick", "Combo ligero: dos zarpazos, rodillazo y dos patadas")
+	check(w.chain().size() == 4 and w.chain()[1].kind == "claw" and w.chain()[2].kind == "knee" and w.chain()[3].kind == "kick", "Combo ligero: dos zarpazos, rodillazo y patada final")
 	for step in w.chain().size():
 		var label: String = "ligero %d" % (step + 1)
 		start(step)
@@ -108,7 +108,7 @@ func _run() -> void:
 		player._update_character_animation()
 		var last: int = player.animated_sprite.sprite_frames.get_frame_count(player.animated_sprite.animation) - 1
 		check(player.animated_sprite.frame == last, "golpe %d: pose final durante recovery" % (step + 1))
-	for step in [3, 4]:
+	for step in [3]:
 		var label: String = "patada %d" % (step - 2)
 		start(step)
 		w.tick(0.0001)
@@ -120,6 +120,9 @@ func _run() -> void:
 		w.tick(w.startup * 0.1 + 0.001)
 		player._update_character_animation()
 		check(player.animated_sprite.frame == 3 and target.hits == 1, label + ": pierna extendida en active")
+		player.velocity.x = 0.0
+		w.apply_movement(1.0 / 60.0, 0.0)
+		check(player.velocity.x * player.facing >= 140.0, "la patada avanza sin input horizontal")
 		w.tick(w.active_time + w.recovery * 0.2)
 		player._update_character_animation()
 		check(player.animated_sprite.frame == 4, label + ": recuperación al empezar recovery")

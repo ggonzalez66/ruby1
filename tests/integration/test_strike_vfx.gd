@@ -34,16 +34,16 @@ func _run() -> void:
 			var offset := tip - p.global_position
 			check(offset.x * side > 26 and offset.x * side < 33 and offset.y < -95 and offset.y > -101, "punta adelantada al guante")
 			check(absf(start.x - p.global_position.x) > 20 and (tip - old).is_equal_approx(p.global_position - start), "sigue el avance lateral")
-			check(trail.to_local(old) in trail.points, "la muestra anterior queda en el mundo")
+			check(absf((trail.points[10] - trail.points[0].lerp(trail.points[-1], 0.5)).x) > 15.0, "el corte tiene curvatura visible")
 			p._cancel_all_states()
 			await physics_frame
 			check(is_instance_valid(trail) and trail.to_global(trail.points[-1]).is_equal_approx(tip), "al cancelar deja de emitir sin arrastrar la cola")
-			for i in 24:
+			for i in 45:
 				await physics_frame
-			check(is_instance_valid(trail) and trail.visible and trail.modulate.a >= 0.7, "sigue visible tras 0,4 s")
+			check(is_instance_valid(trail) and trail.visible and trail.modulate.a >= 0.7, "sigue visible tras 0,75 s")
 			if is_instance_valid(trail):
 				check(trail.to_global(trail.points[-1]).is_equal_approx(tip), "la estela persistente no sigue al jugador")
-			for i in 48:
+			for i in 70:
 				await physics_frame
 			check(not is_instance_valid(trail), "libera la estela tras disiparse")
 		p._cancel_all_states()
@@ -54,12 +54,11 @@ func _run() -> void:
 				p.combo.elapsed = p.combo.startup + p.combo.active_time * (0.05 if pose == 0 else 0.68)
 				p._update_attack_animation()
 				p._update_character_animation()
-				var slash: Sprite2D = p.claw_slash_sprite
-				var hand: Vector2 = [[Vector2(44,-39), Vector2(32,-32)], [Vector2(28,-72), Vector2(30,-81)]][hit][pose]
-				hand.x *= side
-				check(slash.visible and slash.global_position.distance_to(p.global_position + hand) < 7, "corte en la garra, lado %d golpe %d pose %d" % [side, hit + 1, pose])
-				var axis := slash.global_transform.basis_xform(Vector2(1, 1 if slash.flip_v else -1)).normalized()
-				check(axis.x * side > 0.45 and axis.y * (1 if hit == 0 else -1) > 0.48, "baja y luego sube hacia delante")
+				var ribbon: Line2D = p.effect_strokes[0][1]
+				var first := ribbon.to_global(ribbon.points[0]) - p.global_position
+				var tip := ribbon.to_global(ribbon.points[-1]) - p.global_position
+				check(p.attack_effects.visible and ribbon.visible and tip.x * side > 22, "corte acompaña la mano, lado %d golpe %d pose %d" % [side, hit + 1, pose])
+				check((tip.y - first.y) * (1 if hit == 0 else -1) > 12.0, "el tajo baja y luego sube")
 			p.combo._finish()
 		p.queue_free()
 		await process_frame

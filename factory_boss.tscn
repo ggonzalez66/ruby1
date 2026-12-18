@@ -247,6 +247,7 @@ spawn_point = Vector2(2904, 0)
 arena_min_x = 300
 arena_max_x = 4200
 forced_boss = 4
+factory_roster = true
 trio_chance = 0
 auto_spawn = false
 entry_from_left = true

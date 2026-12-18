@@ -99,12 +99,12 @@ func _run() -> void:
 	await frames(5)
 	check(not player.has_knife, "sin cuchillo")
 	var steps := []
-	for i in range(5):
+	for i in range(4):
 		await tap("attack")
 		await frames(1)
 		steps.append(player.light_combo_step)
 		await frames(14)
-	check(steps == [1, 2, 3, 4, 5], "el combo de 5 golpes sale igual (%s)" % [steps])
+	check(steps == [1, 2, 3, 4], "el combo de 4 golpes sale igual (%s)" % [steps])
 	check(not is_instance_valid(player.knife_missing_cue), "sin aviso de cuchillo para el combo")
 	await frames(30)
 	player.recall_spear()

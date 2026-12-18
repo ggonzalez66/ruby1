@@ -186,7 +186,7 @@ const ANIMATION_KICK_TWO := &"kick_two"
 const ANIMATION_KNEE := &"knee"
 # Frames de las patadas por fase del combo (Phase.STARTUP, ACTIVE, RECOVERY).
 const KICK_FRAMES := {1: [0, 1, 2], 2: [3], 3: [4, 5]}
-const LIGHT_COMBO_ANIMATIONS := [ANIMATION_LIGHT_HIT, ANIMATION_LIGHT_HIT_2, ANIMATION_KNEE, ANIMATION_KICK_ONE, ANIMATION_KICK_TWO]
+const LIGHT_COMBO_ANIMATIONS := [ANIMATION_LIGHT_HIT, ANIMATION_LIGHT_HIT_2, ANIMATION_KNEE, ANIMATION_KICK_TWO]
 const ANIMATION_ROAR := &"roar"
 # Rugido mantenido (tras los frames explosivos del parry).
 const ANIMATION_ROAR_HOLD := &"roar_hold"
@@ -3787,9 +3787,9 @@ func _update_attack_animation() -> void:
 	if combo.active:
 		claw_slash_sprite.hide()
 		attack_effects.visible = false
-		if combo.phase == combo.Phase.ACTIVE and combo.move.kind == "claw":
+		if combo.phase == combo.Phase.ACTIVE or (combo.phase == combo.Phase.RECOVERY and combo.phase_progress() < 0.38):
 			attack_effects.visible = not show_hitbox_debug
-			_effect_claw_slash()
+			_effect_combo_slash()
 		return
 	if not _is_attack_active():
 		return
@@ -3893,6 +3893,31 @@ func _update_attack_effects() -> void:
 		ATTACK_HEAVY, ATTACK_HEAVY_GROUND:
 			_effect_liquid_bite()
 
+# Trayectorias en coordenadas de los pies: todos los trazos se reflejan con la pose.
+func _effect_combo_slash() -> void:
+	var step: int = combo.step
+	var curves := [
+		[Vector2(2, -87), Vector2(77, -80), Vector2(46, -40), Vector2(30, -26)],
+		[Vector2(7, -18), Vector2(72, -38), Vector2(49, -86), Vector2(25, -98)],
+		[Vector2(16, -30), Vector2(31, -22), Vector2(58, -48), Vector2(41, -62)],
+		[Vector2(2, -60), Vector2(45, -75), Vector2(111, -47), Vector2(91, -29)],
+	]
+	var control: Array = curves[step]
+	var recovery_progress: float = combo.phase_progress() if combo.phase == combo.Phase.RECOVERY else 0.0
+	var end_t: float = 1.0 if recovery_progress > 0.0 else lerpf(0.52, 1.0, combo.active_progress())
+	var alpha := 1.0 - recovery_progress / 0.38
+	var palette: Array[Color] = [Color("315952"), Color("85d9c5"), Color("eefff2")]
+	_hide_effect_strokes(0)
+	for index in range(3 if step < 2 else 1):
+		var points := PackedVector2Array()
+		for sample in range(17):
+			var t := lerpf(0.16 + recovery_progress * 0.7, end_t, sample / 16.0)
+			var p: Vector2 = control[0].bezier_interpolate(control[1], control[2], control[3], t)
+			p += Vector2(index * -4.0, index * 5.0)
+			p.x *= facing
+			points.append(attack_effects.to_local(to_global(p)))
+		_set_effect_stroke(index, points, (7.0 - index * 1.3 if step < 2 else 9.0), palette, alpha * (1.0 - index * 0.17))
+
 func _effect_claw_slash() -> void:
 	var progress: float = combo.active_progress() if combo.active else clampf(1.0 - attack_timer / _get_light_attack_duration(), 0.0, 1.0)
 	var finisher := light_combo_step == 3
@@ -3971,9 +3996,11 @@ func _effect_charged_lunge_legacy() -> void:
 		_set_effect_stroke(index, points, width, EFFECT_PALETTE_SILVER, alpha)
 
 class UppercutTrail extends Line2D:
-	const LINGER_TIME := 0.4
-	const FADE_TIME := 0.65
+	const LINGER_TIME := 0.95
+	const FADE_TIME := 0.85
 	var core := Line2D.new()
+	var launch_anchor := Vector2.ZERO
+	var direction := 1
 	var fading := false
 	var remaining_linger := LINGER_TIME
 
@@ -3981,15 +4008,20 @@ class UppercutTrail extends Line2D:
 		top_level = true
 		global_transform = Transform2D.IDENTITY
 		z_index = 4
-		width = 11.0
+		var attacker: CharacterBody2D = get_parent()
+		launch_anchor = attacker.global_position
+		direction = attacker.facing
+		width = 19.0
+		antialiased = true
+		core.antialiased = true
 		gradient = Gradient.new()
-		gradient.colors = PackedColorArray([Color(color, 0.0), Color(color, 0.85)])
+		gradient.colors = PackedColorArray([Color(color.lerp(Color("8ae4c7"), 0.65), 0.28), Color("c4ffe8")])
 		width_curve = Curve.new()
 		width_curve.add_point(Vector2.ZERO)
-		width_curve.add_point(Vector2(0.82, 1.0))
+		width_curve.add_point(Vector2(0.57, 1.0))
 		width_curve.add_point(Vector2(1.0, 0.12))
 		core.width_curve = width_curve
-		core.width = 4.0
+		core.width = 5.0
 		core.gradient = Gradient.new()
 		core.gradient.colors = PackedColorArray([Color(1, 0.75, 0.2, 0), Color(1, 1, 0.86)])
 		add_child(core)
@@ -4011,9 +4043,16 @@ class UppercutTrail extends Line2D:
 		var knuckle := Vector2(920, 72) - UPPERCUT_REGION.get_center()
 		knuckle.x *= player.facing
 		var tip := sprite.to_global(knuckle) + Vector2(player.facing * 4, -3)
-		if get_point_count() == 0 or points[-1].distance_squared_to(tip) > 0.25:
-			add_point(tip)
-			core.add_point(tip)
+		# La hoja curva nace abajo desde el hombro y termina en los nudillos.
+		# Al acabar se congela toda la silueta en coordenadas del mundo.
+		var start := launch_anchor + Vector2(-18 * direction, -26)
+		var bend := start.lerp(tip, 0.45) + Vector2(58 * direction, 29)
+		var sweep := PackedVector2Array()
+		for sample in range(21):
+			var t := sample / 20.0
+			sweep.append(start.lerp(bend, t).lerp(bend.lerp(tip, t), t))
+		points = sweep
+		core.points = sweep
 
 func _effect_spin() -> void:
 	# Tres brazos de espiral: el radio crece a medida que el viento envuelve el ouroboros.

@@ -63,20 +63,20 @@ func _run() -> void:
 	level.add_child(player)
 	await frames(10)
 	check(player.has_knife and player.get("weapons") == null and player.get("liquid_beast") == null, "Viridy empieza con la lanza jade, sin armas ni forma bestia")
-	# Pulsaciones reales y buffer: cinco golpes, luego fin de cadena.
+	# Pulsaciones reales y buffer: cuatro golpes, luego fin de cadena.
 	var steps := []
 	await tap("attack")
-	for i in range(5):
+	for i in range(4):
 		steps.append(player.combo.step)
-		if i < 4:
+		if i < 3:
 			await tap("attack")
 		var old: int = player.combo.step
 		for _j in range(60):
 			await frames(1)
 			if not player.combo.active or player.combo.step != old:
 				break
-	check(steps == [0, 1, 2, 3, 4], "Ligero encadena 3 zarpazos + 2 patadas")
-	check(not player.combo.active, "La cadena de cinco termina sin repetirse")
+	check(steps == [0, 1, 2, 3], "Ligero encadena dos zarpazos, rodillazo y una patada")
+	check(not player.combo.active, "La cadena de cuatro termina sin repetirse")
 	# El pesado en el suelo es la embestida única, no un string.
 	await reset()
 	await tap("heavy_attack")

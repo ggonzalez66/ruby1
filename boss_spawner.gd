@@ -22,6 +22,7 @@ extends Node2D
 # Gauntlet: no aparece solo; el director de oleadas lo llama con spawn_round() y lo quita con
 # clear_bosses().
 @export var auto_spawn := true
+@export var factory_roster := false
 
 const BOSSES := [
 	{"script": preload("res://boss_heavy.gd"), "name": "GUARDIÁN PESADO", "subtitle": "El coloso del espadón", "health": 105, "block": 0.2},
@@ -29,6 +30,13 @@ const BOSSES := [
 	{"script": preload("res://boss_archer.gd"), "name": "GUARDIÁN ARQUERO", "subtitle": "El gigante del arco", "health": 90, "block": 0.0},
 	{"script": preload("res://boss_mecha.gd"), "name": "GUARDIÁN MECHA", "subtitle": "Puño de hierro y misiles", "health": 120, "block": 0.0},
 ]
+
+const FACTORY_BOSS_SCRIPT := preload("res://boss_factory_guardian.gd")
+const FACTORY_BOSSES := {
+	6: {"pattern": 0, "name": "TALADRO", "subtitle": "Perforador de galerías", "health": 104, "block": 0.0},
+	7: {"pattern": 1, "name": "RELÉ", "subtitle": "Descarga en tres columnas", "health": 88, "block": 0.0},
+	8: {"pattern": 2, "name": "PRENSA", "subtitle": "Fundición de impacto", "health": 116, "block": 0.0},
+}
 
 const TRIO := 5
 const TRIO_MEMBERS := [0, 1, 2]
@@ -102,12 +110,15 @@ func _entry_offset(offset: Vector2) -> Vector2:
 func _pick_undefeated(previous: int) -> int:
 	# Uno de los guardianes que faltan por vencer (distinto del actual si hay más de uno); cuando ya
 	# solo queda uno, a veces salen los tres juntos (trio_chance), sin repetir el trío dos veces seguidas.
+	var roster := range(BOSSES.size())
+	if factory_roster:
+		roster.append_array(FACTORY_BOSSES.keys())
 	var remaining := []
-	for index in range(BOSSES.size()):
+	for index in roster:
 		if not index in Stats.get_meta(DEFEATED_META, []):
 			remaining.append(index)
 	if remaining.is_empty():
-		remaining = range(BOSSES.size())
+		remaining = roster.duplicate()
 	if remaining.size() == 1 and previous != TRIO and randf() < trio_chance:
 		return TRIO
 	if remaining.size() > 1:
@@ -126,9 +137,12 @@ func _on_boss_defeated() -> void:
 	Stats.set_meta(DEFEATED_META, defeated)
 
 func _add_boss(which: int, at: Vector2, health_factor: float) -> void:
-	var data: Dictionary = BOSSES[which]
+	var is_factory := FACTORY_BOSSES.has(which)
+	var data: Dictionary = FACTORY_BOSSES[which] if is_factory else BOSSES[which]
 	var boss := Area2D.new()
-	boss.set_script(data["script"])
+	boss.set_script(FACTORY_BOSS_SCRIPT if is_factory else data["script"])
+	if is_factory:
+		boss.pattern = int(data["pattern"])
 	boss.boss_name = data["name"]
 	boss.boss_subtitle = data["subtitle"]
 	boss.max_health = int(round(data["health"] * health_factor))

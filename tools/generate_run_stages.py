@@ -603,6 +603,7 @@ def spawner_props(K, forced, trio_chance):
         "arena_min_x": "300",
         "arena_max_x": f"{ARENA_WIDTH - 200}",
         "forced_boss": str(forced),
+        **({"factory_roster": "true"} if forced == 4 else {}),
         "trio_chance": f"{trio_chance:g}",
         "auto_spawn": "false",
         "entry_from_left": "true",
