@@ -74,7 +74,7 @@ func _run() -> void:
 		other.sweep = 0.0
 		other.angle = deg_to_rad(-30.0)
 		other.lock_left = 0.0
-	player().global_position = Vector2(3250, -2)
+	player().global_position = Vector2(camera.global_position.x - 300.0, -2)
 	await frames(3)
 	stealth._clear_alert()
 	await frames(30)

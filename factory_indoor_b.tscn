@@ -690,6 +690,13 @@ aim_angle = 60
 sweep = 25
 period = 3.8
 
+[node name="CameraF1" type="Area2D" parent="."]
+position = Vector2(2230, -372)
+script = ExtResource("23_camera")
+aim_angle = 90
+sweep = 45
+period = 4.5
+
 [node name="CameraF2" type="Area2D" parent="."]
 position = Vector2(3400, -812)
 script = ExtResource("23_camera")

@@ -373,8 +373,8 @@ position = Vector2(3117, 0)
 script = ExtResource("26_extractor")
 metadata/route = "safe"
 
-[node name="F1Saw2363" type="Area2D" parent="."]
-position = Vector2(2363, 0)
+[node name="F1Saw5073" type="Area2D" parent="."]
+position = Vector2(5073, 0)
 script = ExtResource("27_hazard")
 kind = "saw"
 size = Vector2(0, 0)
@@ -396,63 +396,55 @@ active_time = 1.1
 warn_time = 0.55
 damage = 14
 
-[node name="F1Overlook5073" type="StaticBody2D" parent="."]
-position = Vector2(5263, -180)
-collision_layer = 2
-script = ExtResource("13_platform")
-size = Vector2(380, 20)
-style = 5
-one_way = true
-
 [node name="Post2_0Roof" type="StaticBody2D" parent="."]
-position = Vector2(1938, -715)
+position = Vector2(2988, -715)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(460, 30)
 style = 5
 
 [node name="Post2_0LintelL" type="StaticBody2D" parent="."]
-position = Vector2(1738, -670)
+position = Vector2(2788, -670)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
 
 [node name="Post2_0LintelR" type="StaticBody2D" parent="."]
-position = Vector2(2138, -670)
+position = Vector2(3188, -670)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
 
 [node name="Post2_0GateL" type="Area2D" parent="."]
-position = Vector2(1738, -440)
+position = Vector2(2788, -440)
 script = ExtResource("25_gate")
 size = Vector2(40, 200)
 
 [node name="Post2_0GateR" type="Area2D" parent="."]
-position = Vector2(2138, -440)
+position = Vector2(3188, -440)
 script = ExtResource("25_gate")
 size = Vector2(40, 200)
 
 [node name="Post2_0Extractor" type="Area2D" parent="."]
-position = Vector2(1938, -440)
+position = Vector2(2988, -440)
 script = ExtResource("26_extractor")
 metadata/route = "safe"
 
-[node name="F2Crusher4575" type="Area2D" parent="."]
-position = Vector2(4575, -440)
+[node name="F2Crusher2002" type="Area2D" parent="."]
+position = Vector2(2002, -440)
 script = ExtResource("27_hazard")
 kind = "crusher"
 size = Vector2(170, 330)
 period = 2.3
-phase = 1.9019
+phase = 1.63475
 active_time = 0.5
 warn_time = 0.6
 damage = 18
 
-[node name="F2Saw3017" type="Area2D" parent="."]
-position = Vector2(3017, -440)
+[node name="F2Saw5382" type="Area2D" parent="."]
+position = Vector2(5382, -440)
 script = ExtResource("27_hazard")
 kind = "saw"
 size = Vector2(0, 0)
@@ -474,8 +466,8 @@ active_time = 1.1
 warn_time = 0.55
 damage = 14
 
-[node name="F2Overlook4842" type="StaticBody2D" parent="."]
-position = Vector2(5032, -620)
+[node name="F2Overlook4353" type="StaticBody2D" parent="."]
+position = Vector2(4543, -620)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(380, 20)
@@ -483,79 +475,79 @@ style = 5
 one_way = true
 
 [node name="Post3_0Roof" type="StaticBody2D" parent="."]
-position = Vector2(1917, -1155)
+position = Vector2(4378, -1155)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(460, 30)
 style = 5
 
 [node name="Post3_0LintelL" type="StaticBody2D" parent="."]
-position = Vector2(1717, -1110)
+position = Vector2(4178, -1110)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
 
 [node name="Post3_0LintelR" type="StaticBody2D" parent="."]
-position = Vector2(2117, -1110)
+position = Vector2(4578, -1110)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
 
 [node name="Post3_0GateL" type="Area2D" parent="."]
-position = Vector2(1717, -880)
+position = Vector2(4178, -880)
 script = ExtResource("25_gate")
 size = Vector2(40, 200)
 
 [node name="Post3_0GateR" type="Area2D" parent="."]
-position = Vector2(2117, -880)
+position = Vector2(4578, -880)
 script = ExtResource("25_gate")
 size = Vector2(40, 200)
 
 [node name="Post3_0Extractor" type="Area2D" parent="."]
-position = Vector2(1917, -880)
+position = Vector2(4378, -880)
 script = ExtResource("26_extractor")
 metadata/route = "risk"
 
 [node name="Post3_1Roof" type="StaticBody2D" parent="."]
-position = Vector2(4437, -1155)
+position = Vector2(1870, -1155)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(460, 30)
 style = 5
 
 [node name="Post3_1LintelL" type="StaticBody2D" parent="."]
-position = Vector2(4237, -1110)
+position = Vector2(1670, -1110)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
 
 [node name="Post3_1LintelR" type="StaticBody2D" parent="."]
-position = Vector2(4637, -1110)
+position = Vector2(2070, -1110)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
 
 [node name="Post3_1GateL" type="Area2D" parent="."]
-position = Vector2(4237, -880)
+position = Vector2(1670, -880)
 script = ExtResource("25_gate")
 size = Vector2(40, 200)
 
 [node name="Post3_1GateR" type="Area2D" parent="."]
-position = Vector2(4637, -880)
+position = Vector2(2070, -880)
 script = ExtResource("25_gate")
 size = Vector2(40, 200)
 
 [node name="Post3_1Extractor" type="Area2D" parent="."]
-position = Vector2(4437, -880)
+position = Vector2(1870, -880)
 script = ExtResource("26_extractor")
 metadata/route = "risk"
 
-[node name="F3Saw2540" type="Area2D" parent="."]
-position = Vector2(2540, -880)
+[node name="F3Saw2655" type="Area2D" parent="."]
+position = Vector2(2655, -880)
 script = ExtResource("27_hazard")
 kind = "saw"
 size = Vector2(0, 0)
@@ -565,6 +557,17 @@ active_time = 0.9
 warn_time = 0.55
 damage = 12
 travel = 520
+
+[node name="F3Crusher4847" type="Area2D" parent="."]
+position = Vector2(4847, -880)
+script = ExtResource("27_hazard")
+kind = "crusher"
+size = Vector2(170, 330)
+period = 2.3
+phase = 0.480576
+active_time = 0.5
+warn_time = 0.6
+damage = 18
 
 [node name="F3GapLaser600" type="Area2D" parent="."]
 position = Vector2(780, -1260)
@@ -578,54 +581,54 @@ warn_time = 0.55
 damage = 14
 
 [node name="Post4_0Roof" type="StaticBody2D" parent="."]
-position = Vector2(1528, -1595)
+position = Vector2(4703, -1595)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(460, 30)
 style = 5
 
 [node name="Post4_0LintelL" type="StaticBody2D" parent="."]
-position = Vector2(1328, -1550)
+position = Vector2(4503, -1550)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
 
 [node name="Post4_0LintelR" type="StaticBody2D" parent="."]
-position = Vector2(1728, -1550)
+position = Vector2(4903, -1550)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
 
 [node name="Post4_0GateL" type="Area2D" parent="."]
-position = Vector2(1328, -1320)
+position = Vector2(4503, -1320)
 script = ExtResource("25_gate")
 size = Vector2(40, 200)
 
 [node name="Post4_0GateR" type="Area2D" parent="."]
-position = Vector2(1728, -1320)
+position = Vector2(4903, -1320)
 script = ExtResource("25_gate")
 size = Vector2(40, 200)
 
 [node name="Post4_0Extractor" type="Area2D" parent="."]
-position = Vector2(1528, -1320)
+position = Vector2(4703, -1320)
 script = ExtResource("26_extractor")
 metadata/route = "risk"
 
-[node name="F4Crusher3834" type="Area2D" parent="."]
-position = Vector2(3834, -1320)
+[node name="F4Crusher2211" type="Area2D" parent="."]
+position = Vector2(2211, -1320)
 script = ExtResource("27_hazard")
 kind = "crusher"
 size = Vector2(170, 330)
 period = 2.3
-phase = 1.81214
+phase = 1.88741
 active_time = 0.5
 warn_time = 0.6
 damage = 18
 
-[node name="F4Saw4604" type="Area2D" parent="."]
-position = Vector2(4604, -1320)
+[node name="F4Saw1539" type="Area2D" parent="."]
+position = Vector2(1539, -1320)
 script = ExtResource("27_hazard")
 kind = "saw"
 size = Vector2(0, 0)
@@ -636,8 +639,8 @@ warn_time = 0.55
 damage = 12
 travel = 520
 
-[node name="F4Overlook2211" type="StaticBody2D" parent="."]
-position = Vector2(2401, -1500)
+[node name="F4Overlook3412" type="StaticBody2D" parent="."]
+position = Vector2(3602, -1500)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(380, 20)
@@ -655,6 +658,13 @@ script = ExtResource("23_camera")
 aim_angle = 60
 sweep = 25
 period = 3.8
+
+[node name="CameraF1" type="Area2D" parent="."]
+position = Vector2(2369, -372)
+script = ExtResource("23_camera")
+aim_angle = 90
+sweep = 45
+period = 4.5
 
 [node name="CameraF2" type="Area2D" parent="."]
 position = Vector2(3400, -812)
@@ -720,7 +730,7 @@ metadata/kind = "rifleman"
 metadata/min_depth = 1
 
 [node name="Spawn9" type="Marker2D" parent="Spawns"]
-position = Vector2(2520, -1510)
+position = Vector2(3720, -1510)
 metadata/kind = "sentinel"
 metadata/min_depth = 3
 

@@ -407,6 +407,7 @@ def indoor_stage(K, theme):
                 hazard(K, f"F{floor - 1}Geyser{a}", "steam", (a + b) / 2, base, (90, 400), period=3.2, phase=floor * 0.7, active=0.8, damage=6, launch=1150)
     # Recintos: dos en pisos bajos (más seguros) y tres arriba, entre prensas y sierras (arriesgados).
     posts = []
+    deficit = 0
     for floor in range(1, INDOOR_FLOORS + 1):
         y = tower.G(floor)
         above = floor_gaps.get(floor + 1, [])
@@ -417,15 +418,17 @@ def indoor_stage(K, theme):
         blocked.append((-100, 600))
         blocked.append((W - 600, W + 100))
         if floor == 1:
+            # Entrada tranquila: cobertura y un tramo sin recintos ni peligros para orientarse.
             blocked.append((entry_x - 80, entry_x + 740))
+            blocked.append((1500, 2700))
 
         def free(a, b):
             return all(b < u0 or a > u1 for u0, u1 in blocked)
 
-        count = 1 if floor in (1, 2) else (2 if floor == 3 else 1)
+        count = (1 if floor in (1, 2) else (2 if floor == 3 else 1)) + deficit
         placed = 0
         tries = 0
-        while placed < count and tries < 60:
+        while placed < count and tries < 120:
             tries += 1
             px = rng.randint(700, W - 1100)
             if not free(px - 40, px + 480):
@@ -435,6 +438,8 @@ def indoor_stage(K, theme):
             posts.append((floor, px))
             blocked.append((px - 80, px + 520))
             placed += 1
+        # Si un piso no tenía sitio, el siguiente recibe el puesto que faltó.
+        deficit = count - placed
         # Peligros del piso.
         for n in range(2 if floor >= 2 else 1):
             for _ in range(30):
@@ -462,6 +467,12 @@ def indoor_stage(K, theme):
     top_floor = tower.G(INDOOR_FLOORS)
     door(K, "BossDoor", exit_x, top_floor, "GUARDIÁN →")
     camera(K, "CameraEntrance", 420, -372, 60, 25, 3.8)
+    # Cámara del piso 1 bajo el tramo de losa más largo del piso 2 (la losa tapa su visión hacia arriba).
+    slab_spans, last = [], 0
+    for a, b, _ in floor_gaps[2] + [(W, W, "end")]:
+        slab_spans.append((a - last, (last + a) // 2))
+        last = b
+    camera(K, "CameraF1", max(slab_spans)[1], -372, 90, 45, 4.5)
     camera(K, "CameraF2", W // 2, tower.G(2) - 372, 90, 45, 4.0)
     camera(K, "CameraF3", W // 3, tower.G(3) - 372, 90, 45, 4.4)
     camera(K, "CameraTop", exit_x + (300 if cfg["exit_left"] else -300), top_floor - 372, 90, 40, 3.6)
