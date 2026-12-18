@@ -248,12 +248,10 @@ func _restore_stasis() -> void:
 	queue_redraw()
 
 func complete_wrath(by: Node, mouth: Vector2) -> bool:
-	if not stolen or not claimed_by(by):
+	if boss or not stolen or not claimed_by(by):
 		return false
 	_restore_stasis()
-	if boss:
-		final_open = true
-	# La ultimate sí arranca el núcleo incluso con vida; no exige un segundo heavy al jefe.
+	# Solo los enemigos comunes se ejecutan directamente con Wrath.
 	var original_position := position
 	global_position = mouth
 	var executed := complete(by)

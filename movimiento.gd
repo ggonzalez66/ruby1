@@ -12,6 +12,9 @@ extends CharacterBody2D
 # Machacado del crítico: cada pulsación válida daña al instante (ruby_core.rush_strike); sin golpe acumulado al final.
 # Critical rush: ventana del machacado (sobra tiempo para llegar al tope de pulsaciones).
 const RUSH_DURATION := 1.8
+const WRATH_RUSH_DURATION := 2.25
+var execution_from_wrath := false
+var wall_recharge_used := false
 const RUSH_INTERVAL := 0.07
 const RUSH_LIMIT := 8
 const MASH_PROMPT := preload("res://mash_prompt.gd")
@@ -718,7 +721,7 @@ func _ready() -> void:
 	add_child(combo)
 	knife_scrape = KNIFE_SCRAPE_SCRIPT.new()
 	add_child(knife_scrape)
-	air_jumps_remaining = max_air_jumps
+	air_jumps_remaining = _air_jump_capacity()
 	slash_base_color = slash_visual.color
 	slash_area_base_color = slash_area_visual.color
 	slash_outline_base_color = slash_outline.default_color
@@ -778,7 +781,7 @@ func _physics_process(delta: float) -> void:
 	if was_on_floor:
 		execution_air_boost_active = false
 		coyote_timer = coyote_time
-		air_jumps_remaining = max_air_jumps
+		air_jumps_remaining = _air_jump_capacity()
 		air_uppercut_available = true
 	var air_jumps_before: int = air_jumps_remaining
 
@@ -925,10 +928,14 @@ func _physics_process(delta: float) -> void:
 	_update_dash_visual()
 	_update_impact_wave_visual()
 	var fall_speed: float = velocity.y
+	var feet_before := global_position
 	var ailment_slow: float = ailments.movement_scale() if ailments != null else 1.0
 	velocity.x *= ailment_slow
 	move_and_slide()
 	velocity.x /= ailment_slow
+	if not was_on_floor and fall_speed > 90.0 and Upgrades.has("stomp_step") and not _is_attack_active() and dash_timer <= 0.0:
+		if _try_stomp_step(feet_before):
+			return
 	_update_wall_state()
 	_refresh_attack_hits()
 	if execution_core != null:
@@ -962,6 +969,7 @@ func _physics_process(delta: float) -> void:
 		wallride_active = false
 
 	if is_on_floor():
+		wall_recharge_used = false
 		frontflip_active = false
 		jump_cut_available = false
 		ground_hop_rising = false
@@ -977,7 +985,7 @@ func _physics_process(delta: float) -> void:
 				_start_sprint(_get_sprint_start_direction(move_input))
 		elif not _sprint_held():
 			_stop_sprint()
-		air_jumps_remaining = max_air_jumps
+		air_jumps_remaining = _air_jump_capacity()
 		air_uppercut_available = true
 		if jump_buffer_timer > 0.0:
 			_consume_jump_buffer()
@@ -1645,7 +1653,7 @@ func _consume_jump_buffer() -> void:
 		ground_hop_rising = false
 		jump_buffer_timer = 0.0
 		coyote_timer = 0.0
-		air_jumps_remaining = max_air_jumps
+		air_jumps_remaining = _air_jump_capacity()
 		air_uppercut_available = true
 		velocity.x = wall_contact_direction * wall_jump_horizontal_speed
 		ground_momentum = 0.0
@@ -1656,6 +1664,7 @@ func _consume_jump_buffer() -> void:
 		wall_jump_lock_timer = wall_jump_control_lock_time
 		wall_jump_animation_timer = wall_jump_animation_duration
 		_update_facing_visual()
+		_try_wall_recharge()
 		_spawn_walljump_fx(wall_contact_direction)
 		return
 
@@ -1769,7 +1778,7 @@ func _launch_long_jump() -> void:
 func _land_long_jump(move_input: float) -> void:
 	long_jump_active = false
 	frontflip_active = false
-	long_jump_chain_timer = long_jump_chain_window
+	long_jump_chain_timer = long_jump_chain_window + (0.055 if Upgrades.has("hop_flow") else 0.0)
 	if jump_buffer_timer > 0.0:
 		_try_start_long_jump_chain(move_input)
 
@@ -1943,11 +1952,12 @@ func _try_start_running_wall_jump() -> bool:
 	sprint_direction = direction
 	wall_visual_direction = direction
 	wall_jump_animation_timer = wall_jump_animation_duration
-	air_jumps_remaining = max_air_jumps
+	air_jumps_remaining = _air_jump_capacity()
 	air_uppercut_available = true
 	_launch_long_jump()
 	Stats.add("running_walljumps")
 	velocity.y = running_wall_jump_vertical_speed
+	_try_wall_recharge()
 	_spawn_walljump_fx(direction)
 	return true
 
@@ -3234,7 +3244,7 @@ func vent_launch(speed: float) -> bool:
 	ground_hop_rising = false
 	jump_cut_available = false
 	coyote_timer = 0.0
-	air_jumps_remaining = max_air_jumps
+	air_jumps_remaining = _air_jump_capacity()
 	air_uppercut_available = true
 	return true
 
@@ -3661,7 +3671,7 @@ func _start_wall_spin_attack() -> void:
 	attack_timer = spin_attack_duration
 	attack_cooldown_timer = charged_attack_cooldown
 	attack_targets_hit.clear()
-	air_jumps_remaining = max_air_jumps
+	air_jumps_remaining = _air_jump_capacity()
 	air_uppercut_available = true
 	facing = wall_contact_direction
 	velocity.x = maxf(absf(velocity.x) + spin_launch_boost, spin_launch_speed) * facing
@@ -4478,6 +4488,46 @@ func _update_wall_state() -> void:
 	else:
 		wall_contact_direction = 0
 
+func _air_jump_capacity() -> int:
+	return max_air_jumps + int(Upgrades.has("air_step"))
+
+func _try_wall_recharge() -> void:
+	if Upgrades.has("wall_recharge") and not wall_recharge_used and dash_cooldown_timer > 0.0:
+		wall_recharge_used = true
+		dash_cooldown_timer = 0.0
+
+func _try_stomp_step(feet_before: Vector2) -> bool:
+	var stomp := false
+	if is_on_floor():
+		for i in get_slide_collision_count():
+			var hit := get_slide_collision(i)
+			var platform := hit.get_collider() as Node
+			if hit.get_normal().y < -0.7 and is_instance_valid(platform) and platform.is_in_group(&"stomp_platform"):
+				stomp = true
+				break
+	elif global_position.y > feet_before.y:
+		for x in [0.0, -8.0, 8.0]:
+			var offset := Vector2(x, 0)
+			var query := PhysicsRayQueryParameters2D.create(feet_before + offset, global_position + offset, 8)
+			query.collide_with_areas = true
+			query.collide_with_bodies = false
+			var hit := get_world_2d().direct_space_state.intersect_ray(query)
+			if hit.is_empty() or hit.normal.y > -0.55:
+				continue
+			var core := (hit.collider as Node).get_node_or_null("RubyCore")
+			if is_instance_valid(core) and not core.boss and core.alive() and not core.dying and not core.locked:
+				stomp = true
+				break
+	if not stomp:
+		return false
+	air_jumps_remaining = mini(air_jumps_remaining + 1, _air_jump_capacity())
+	velocity.y = jump_velocity * 0.75
+	ground_hop_rising = false
+	jump_cut_available = false
+	coyote_timer = 0.0
+	Fx.dust(get_parent(), global_position, Vector2.UP, 5, 0.9)
+	return true
+
 func _can_wall_jump() -> bool:
 	return wall_contact_direction != 0 and not is_on_floor()
 
@@ -4538,7 +4588,7 @@ func _bounce_out_of_heavy_attack(hit_enemy: bool = false) -> void:
 
 	if hit_enemy:
 		# Rebotar en un enemigo devuelve un salto aéreo (sin acumular más del máximo) y el uppercut del aire.
-		air_jumps_remaining = min(air_jumps_remaining + 1, max_air_jumps)
+		air_jumps_remaining = mini(air_jumps_remaining + 1, _air_jump_capacity())
 		air_uppercut_available = true
 		roar_air_stall_available = true
 
@@ -4658,7 +4708,7 @@ func _respawn_player() -> void:
 	global_position = spawn_position
 	velocity = Vector2.ZERO
 	facing = 1
-	air_jumps_remaining = max_air_jumps
+	air_jumps_remaining = _air_jump_capacity()
 	coyote_timer = 0.0
 	jump_buffer_timer = 0.0
 	attack_timer = 0.0
@@ -4723,6 +4773,7 @@ func _respawn_player() -> void:
 	shine_idle_time = 0.0
 	_emit_shine_changed()
 	bounce_chain = 0
+	wall_recharge_used = false
 	execution_chain = 0
 	execution_chain_timer = 0.0
 	attack_buffered = false
@@ -4760,7 +4811,8 @@ func _respawn_player() -> void:
 
 # ---------- Ejecución del Ruby: bloqueo local breve, sin pausar el resto del combate.
 
-func _queue_execution(core: Node2D, rush := false) -> void:
+func _queue_execution(core: Node2D, rush := false, from_wrath := false) -> void:
+	execution_from_wrath = from_wrath
 	# Todo núcleo OPEN con vida (lo que antes era un crítico) se resuelve con el critical rush, venga del
 	# heavy, del uppercut, del recall de la lanza o de cualquier otro camino. DYING y el remate final del
 	# guardián siguen siendo ejecuciones directas; Wrath of Nature va por su propio camino (complete_wrath).
@@ -4871,6 +4923,8 @@ func _update_execution(delta: float) -> void:
 	execution_elapsed += delta
 	velocity = Vector2.ZERO
 	var duration := RUSH_DURATION if rush_hits >= 0 and not rush_lethal else execution_duration
+	if execution_from_wrath:
+		duration = WRATH_RUSH_DURATION
 	var progress := clampf(execution_elapsed / maxf(duration, 0.01), 0.0, 1.0)
 	if rush_hits >= 0 and not rush_lethal:
 		if is_instance_valid(rush_hint):
@@ -4909,6 +4963,17 @@ func register_execution(boss: bool) -> int:
 func _finish_execution() -> void:
 	var core := execution_core
 	var boss: bool = core.boss
+	if execution_from_wrath:
+		core._restore_stasis()
+		core.complete(self, rush_hits, rush_lethal)
+		_clear_rush()
+		z_index = execution_previous_z
+		execution_core = null
+		execution_started = false
+		execution_from_wrath = false
+		animated_sprite.rotation = 0.0
+		wrath.finish_boss_rush(true)
+		return
 	var final: bool = core.complete(self, rush_hits, rush_lethal)
 	_clear_rush()
 	z_index = execution_previous_z
@@ -4929,7 +4994,7 @@ func _finish_execution() -> void:
 	running_attack_cooldown_timer = 0.0
 	dash_cooldown_timer = 0.0
 	# Recompensa de movimiento: ejecutar devuelve el salto aéreo y el uppercut para encadenar en el aire.
-	air_jumps_remaining = max_air_jumps
+	air_jumps_remaining = _air_jump_capacity()
 	air_uppercut_available = true
 	uppercut_pose_timer = 0.0
 	coyote_timer = 0.0
@@ -4996,5 +5061,8 @@ func _cancel_execution() -> void:
 	execution_core = null
 	execution_started = false
 	execution_elapsed = 0.0
+	if execution_from_wrath:
+		execution_from_wrath = false
+		wrath.finish_boss_rush(false)
 	if is_instance_valid(animated_sprite):
 		animated_sprite.rotation = 0.0

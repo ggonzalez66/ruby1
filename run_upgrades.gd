@@ -64,8 +64,16 @@ const CATALOG := {
 		"text": "Si un ataque pesado deja al enemigo sin vida, lo ejecuta al instante."},
 	"spear_sting": {"title": "Lanza punzante", "price": 10, "color": Color(0.45, 1.0, 0.75),
 		"text": "El enemigo con la lanza clavada recibe un 25 % más de daño."},
+	"air_step": {"title": "Paso en el aire", "price": 12, "color": Color(0.58, 0.89, 1.0),
+		"text": "Te da un salto aéreo adicional."},
+	"wall_recharge": {"title": "Impulso de pared", "price": 10, "color": Color(0.65, 1.0, 0.65),
+		"text": "Tu primer salto de pared desde que tocaste suelo reinicia el enfriamiento del dash."},
+	"hop_flow": {"title": "Zancada elástica", "price": 12, "color": Color(0.96, 0.84, 0.52),
+		"text": "Tienes un poco más de tiempo para encadenar bunnyhops sin perder impulso."},
+	"stomp_step": {"title": "Pisotón", "price": 10, "color": Color(0.93, 0.68, 0.51),
+		"text": "Cae sobre un enemigo común o una prensa para rebotar y recuperar un salto aéreo, sin perder avance."},
 	"wrath_chain": {"title": "Ira encadenada", "price": 16, "color": Color(1.0, 0.18, 0.4),
-		"text": "En la Ira de la Naturaleza, al morder a un enemigo eliges otra dirección y te vuelves a lanzar, cada vez más rápido. Mantén el ataque ligero para pasar de largo."},
+		"text": "Con Wrath, vuelve a lanzarte tras capturar un Ruby o terminar el Critical Rush de un jefe. Cada eslabón acelera; no repites al mismo jefe. Mantén ligero para no encadenar."},
 }
 const PIERCING_WEAPONS := ["spear", "pistol"]
 const FOCUS_MAX := 100.0

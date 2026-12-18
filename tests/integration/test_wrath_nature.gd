@@ -90,10 +90,6 @@ func _run() -> void:
 	player.current_health = 40
 	var first := dummy(Vector2(120, -2))
 	var second := dummy(Vector2(250, -2))
-	var boss: Area2D = load("res://boss_heavy.gd").new()
-	boss.position = Vector2(350, -2)
-	arena.add_child(boss)
-	boss.set_physics_process(false)
 	await frames(3)
 	style._set_points(650)
 	wrath.arm()
@@ -106,8 +102,8 @@ func _run() -> void:
 	check(wrath.state == wrath.State.RECOIL and player.position.x < 490, "el avance se detiene en la pared")
 	check(sound.last_played.has("wrath_hit"), "capturar enemigos dispara el sonido propio de impacto")
 	check(arena.get_node_or_null("JadeFireBurst") != null, "chocar con terreno crea una explosión de fuego jade")
-	check(wrath.captured.size() == 3 and first.ruby_core.stolen and second.ruby_core.stolen and boss.ruby_core.stolen, "atraviesa normales y jefe con vida y toma sus tres Rubies")
-	check(first.current_health == 100 and boss.current_health == 100 and first.process_mode == Node.PROCESS_MODE_DISABLED, "siguen vivos en stasis hasta romper sus Rubies")
+	check(wrath.captured.size() == 2 and first.ruby_core.stolen and second.ruby_core.stolen, "atraviesa normales y toma sus Rubies")
+	check(first.current_health == 100 and second.current_health == 100 and first.process_mode == Node.PROCESS_MODE_DISABLED, "siguen vivos en stasis hasta romper sus Rubies")
 	player.take_damage(999, player.position)
 	Input.action_press("dash")
 	Input.action_press("move_right")
@@ -124,7 +120,7 @@ func _run() -> void:
 		await frames(1)
 		if wrath.state == wrath.State.IDLE:
 			break
-	check(first.current_health == 0 and second.current_health == 0 and boss.is_defeated(), "al fragmentar los Rubies mueren juntos, incluido el jefe")
+	check(first.current_health == 0 and second.current_health == 0, "al fragmentar los Rubies, los enemigos comunes mueren juntos")
 	check(player.current_health > 40 and style.points == 0, "absorbe su energía y termina con ferocidad cero")
 	check(player.animated_sprite.animation not in [player.ANIMATION_WRATH_RUSH, player.ANIMATION_WRATH_CHEW] and player.animated_sprite.self_modulate.a == 1.0, "la recuperación devuelve a Viridy normal")
 	check(sound.last_played.has("wrath_launch") and sound.last_played.has("wrath_impact") and sound.last_played.has("wrath_shatter"), "salida, choque y rotura tienen sonidos propios")

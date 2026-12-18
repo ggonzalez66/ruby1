@@ -1,6 +1,6 @@
 extends Node2D
 
-enum State { IDLE, CHARGING, READY, AIM, RUSH, RECOIL, SHATTER, RECOVERY }
+enum State { IDLE, CHARGING, READY, AIM, RUSH, RECOIL, SHATTER, RECOVERY, BOSS_RUSH }
 const SSS_COLOR := Color(1.0, 0.18, 0.4)
 const JADE := Color(0.22, 0.65, 0.43)
 @export var charge_duration := 1.0
@@ -42,6 +42,9 @@ var recoil := Vector2.ZERO
 var recoil_time := 0.12
 var braking := false
 var captured: Array[Node2D] = []
+var seen_bosses := {}
+var pending_boss: Node2D
+var resume_after_boss := false
 var afterimage_wait := 0.0
 var trail_wait := 0.0
 var clock := 0.0
@@ -79,7 +82,7 @@ func uses_beast() -> bool:
 	return state in [State.RUSH, State.RECOIL, State.SHATTER] or (state == State.AIM and chain_count > 0)
 
 func invulnerable() -> bool:
-	return state in [State.AIM, State.RUSH, State.RECOIL, State.SHATTER, State.RECOVERY]
+	return controls_movement() or state == State.BOSS_RUSH
 
 func is_ready() -> bool:
 	return state in [State.READY, State.AIM]
@@ -227,6 +230,7 @@ func launch(input_direction: Vector2, keep_captured: bool = false) -> bool:
 	trail_wait = 0.0
 	if not keep_captured:
 		captured.clear()
+		seen_bosses.clear()
 	_pose()
 	Sfx.play("wrath_launch", 0.0, 1.0 + 0.06 * chain_count)
 	Sfx.start_loop("wrath_rush")
@@ -242,7 +246,10 @@ func _rush(delta: float) -> void:
 	distance += from.distance_to(to)
 	galloping = _touches_ground()
 	var caught := _capture_segment(from + CENTER, to + CENTER + direction * MOUTH_AHEAD)
-	if caught > 0 and _chains():
+	if is_instance_valid(pending_boss):
+		_begin_boss_rush(collision == null and _chains())
+		return
+	if collision == null and caught > 0 and _chains():
 		_start_chain()
 		return
 	Ferocity.special_progress = maxf(1.0 - distance / max_distance, 0.0)
@@ -349,12 +356,37 @@ func _capture_segment(from: Vector2, to: Vector2) -> int:
 		var ray := PhysicsRayQueryParameters2D.create(closest, core.global_position, 2)
 		if not player.get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 			continue
+		if core.boss and (is_instance_valid(pending_boss) or core.final_open or seen_bosses.has(core.get_instance_id())):
+			continue
 		if core.claim_wrath(player):
-			captured.append(core)
+			if core.boss:
+				pending_boss = core
+				seen_bosses[core.get_instance_id()] = true
+			else:
+				captured.append(core)
 			caught += 1
 			Fx.impact(player.get_parent(), core.global_position, [JADE.darkened(0.7), JADE, Color(0.8, 1.0, 0.7)], 1.3)
 			Sfx.play("wrath_hit", -2.0, 1.0 + minf(captured.size() * 0.025, 0.2), true)
 	return caught
+
+func _begin_boss_rush(resume: bool) -> void:
+	Sfx.stop_loop("wrath_rush")
+	resume_after_boss = resume
+	state = State.BOSS_RUSH
+	player._queue_execution(pending_boss, true, true)
+
+func finish_boss_rush(completed: bool) -> void:
+	if state != State.BOSS_RUSH:
+		return
+	pending_boss = null
+	if not completed or player.dead:
+		cancel()
+		return
+	if resume_after_boss:
+		_start_chain()
+	else:
+		state = State.SHATTER
+		elapsed = shatter_duration
 
 func _shatter() -> void:
 	var count := captured.size()
@@ -422,6 +454,11 @@ func cancel() -> void:
 		if is_instance_valid(core):
 			core.release_claim(player)
 	captured.clear()
+	if is_instance_valid(pending_boss):
+		pending_boss.release_claim(player)
+	pending_boss = null
+	seen_bosses.clear()
+	resume_after_boss = false
 	if is_instance_valid(recovery_ghost):
 		recovery_ghost.queue_free()
 	recovery_ghost = null

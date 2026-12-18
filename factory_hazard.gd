@@ -81,6 +81,7 @@ func _build_top_platform() -> void:
 	top_platform.collision_mask = 0
 	top_platform.sync_to_physics = true
 	top_platform.add_to_group(&"one_way_platforms")
+	top_platform.add_to_group(&"stomp_platform")
 	var solid := CollisionShape2D.new()
 	var solid_rect := RectangleShape2D.new()
 	solid_rect.size = Vector2(size.x, 14)
