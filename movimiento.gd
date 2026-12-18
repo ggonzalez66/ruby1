@@ -3929,8 +3929,11 @@ func _effect_charged_lunge_legacy() -> void:
 		_set_effect_stroke(index, points, width, EFFECT_PALETTE_SILVER, alpha)
 
 class UppercutTrail extends Line2D:
+	const LINGER_TIME := 0.4
+	const FADE_TIME := 0.65
 	var core := Line2D.new()
 	var fading := false
+	var remaining_linger := LINGER_TIME
 
 	func begin(color: Color) -> void:
 		top_level = true
@@ -3955,7 +3958,9 @@ class UppercutTrail extends Line2D:
 		var sprite: AnimatedSprite2D = player.animated_sprite
 		if fading or player.attack_mode != ATTACK_UPPERCUT or sprite.animation != ANIMATION_UPPERCUT or player.dead:
 			fading = true
-			modulate.a = move_toward(modulate.a, 0.0, delta / 0.18)
+			var fade_delta := maxf(delta - remaining_linger, 0.0)
+			remaining_linger = maxf(remaining_linger - delta, 0.0)
+			modulate.a = move_toward(modulate.a, 0.0, fade_delta / FADE_TIME)
 			if modulate.a <= 0.0:
 				queue_free()
 			return

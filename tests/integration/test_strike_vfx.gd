@@ -38,9 +38,14 @@ func _run() -> void:
 			p._cancel_all_states()
 			await physics_frame
 			check(is_instance_valid(trail) and trail.to_global(trail.points[-1]).is_equal_approx(tip), "al cancelar deja de emitir sin arrastrar la cola")
-			for i in 20:
+			for i in 24:
 				await physics_frame
-			check(not is_instance_valid(trail) or not trail.visible, "se disipa")
+			check(is_instance_valid(trail) and trail.visible and trail.modulate.a >= 0.7, "sigue visible tras 0,4 s")
+			if is_instance_valid(trail):
+				check(trail.to_global(trail.points[-1]).is_equal_approx(tip), "la estela persistente no sigue al jugador")
+			for i in 48:
+				await physics_frame
+			check(not is_instance_valid(trail), "libera la estela tras disiparse")
 		p._cancel_all_states()
 		p.attack_cooldown_timer = 0.0
 		for hit in 2:
