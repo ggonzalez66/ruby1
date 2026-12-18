@@ -9,7 +9,7 @@ const BODY := Color(0.36, 0.38, 0.42)
 const FLAME := Color(1.0, 0.55, 0.15)
 const MARK := Color(1.0, 0.18, 0.12)
 const WORLD_MASK := 2
-# El Area2D no detecta el suelo estático: el trayecto se barre con un rayo, como las balas.
+# El rayo decide dónde se clava; el contacto del Area2D no debe detonarlo antes.
 const NEAR_TARGET := 20.0
 
 var target := Vector2.ZERO
@@ -31,6 +31,7 @@ var ground_normal := Vector2.UP
 func _ready() -> void:
 	style = "orb"
 	super._ready()
+	collision_mask &= ~WORLD_MASK
 	glow.visible = false
 	core.visible = false
 	add_child(_poly([Vector2(-10, -3), Vector2(6, -3), Vector2(12, 0), Vector2(6, 3), Vector2(-10, 3)], BODY))
@@ -82,7 +83,8 @@ func _physics_process(delta: float) -> void:
 			var wanted: Vector2 = (target - global_position).normalized() * cruise_speed * (1.0 + (elapsed - rise_time) * 0.8)
 			velocity = velocity.lerp(wanted, clampf(turn_rate * delta, 0.0, 1.0))
 		var near: bool = elapsed > rise_time and global_position.distance_to(target) <= NEAR_TARGET
-		if _sweep_ground(delta, near):
+		# Atraviesa las plataformas durante el impulso inicial, antes del giro.
+		if elapsed > rise_time and _sweep_ground(delta, near):
 			return
 		# Sin suelo bajo la cruz (o se acabó el vuelo): estalla en el aire.
 		if near or life <= delta:

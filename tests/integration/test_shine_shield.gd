@@ -113,6 +113,8 @@ func _run() -> void:
 	chaser = make_chaser(GROUND + Vector2(130, 2))
 	chaser.max_lunge = 0.0
 	var parried := false
+	var sounds: Dictionary = root.get_node("Sfx").last_played
+	sounds.clear()
 	for i in range(80):
 		await frames(1)
 		if chaser.state == chaser.State.SWING and not player.roar_active:
@@ -123,6 +125,7 @@ func _run() -> void:
 			break
 	release_all()
 	check(parried and player.block_stun_timer == 0.0, "un parry cancela el empuje")
+	check(sounds.has("parry") and sounds.has("shine"), "el parry suma el shine al impacto")
 	check(player.shine_durability >= 50.0 + player.shine_parry_restore - 0.5, "parrear no gasta: recupera durabilidad (%.0f)" % player.shine_durability)
 	chaser.queue_free()
 	await frames(30)
@@ -135,17 +138,20 @@ func _run() -> void:
 	level.add_child(dummy)
 	await frames(2)
 	await latent_roar()
+	sounds.clear()
 	var shot := shoot_at_player(GROUND + Vector2(150, -16), dummy)
 	for i in range(30):
 		await frames(1)
 		if shot.reflected:
 			break
 	check(shot.reflected and shot.shine_level == 1, "devuelto con el shine mantenido")
+	check(sounds.has("block") and not sounds.has("shine") and not sounds.has("parry"), "la devolución normal solo suena a bloqueo")
 	check(is_equal_approx(player.shine_durability, player.shine_max_durability - player.shine_reflect_cost), "gasta durabilidad (%.0f)" % player.shine_durability)
 	var normal_speed: float = shot.velocity.length()
 	release_all()
 	await frames(40)
 	await reset()
+	sounds.clear()
 	shot = shoot_at_player(GROUND + Vector2(70, -16), dummy)
 	Input.action_press("roar")
 	for i in range(10):
@@ -153,6 +159,7 @@ func _run() -> void:
 		if shot.reflected:
 			break
 	check(shot.reflected and shot.shine_level == 2, "en las frames del parry: devolución perfecta (nivel %d)" % shot.shine_level)
+	check(sounds.has("parry") and sounds.has("shine"), "la devolución perfecta también suma ambos sonidos")
 	check(player.shine_durability == player.shine_max_durability, "no gasta durabilidad")
 	check(shot.velocity.length() > normal_speed * 1.3, "sale con más fuerza (%.0f vs %.0f)" % [shot.velocity.length(), normal_speed])
 	release_all()
@@ -336,4 +343,4 @@ func _run() -> void:
 
 	release_all()
 	print("RESULTADO: %d/%d OK" % [checks - fails, checks])
-	quit()
+	quit(1 if fails else 0)

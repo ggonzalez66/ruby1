@@ -97,7 +97,7 @@ func _run() -> void:
 	t = Time.get_ticks_msec()
 	await tap("roar")
 	await frames(4)
-	check(played_since("shine", t), "shine")
+	check(played_since("shine_pulse", t) and not played_since("shine", t), "pulso de activación sin parry")
 	await frames(40)
 
 	await reset()
@@ -189,4 +189,4 @@ func _run() -> void:
 
 	release_all()
 	print("RESULTADO: %d/%d OK" % [checks - fails, checks])
-	quit()
+	quit(1 if fails else 0)

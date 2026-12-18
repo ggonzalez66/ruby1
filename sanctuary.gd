@@ -6,7 +6,7 @@ extends Node2D
 const PLAYER := preload("res://playerr.tscn")
 const TERRAIN := preload("res://sanctuary_ground.gd")
 const VISUALS := preload("res://sanctuary_visuals.gd")
-const WATER := preload("res://shaders/sanctuary_water.gdshader")
+const WATER := preload("res://water_zone.gd")
 const PAUSE := preload("res://pause_menu.gd")
 const LAGOON_DETAILS := preload("res://sanctuary_lagoon_details.gd")
 const SPAWN := Vector2(2940, -70)
@@ -41,9 +41,6 @@ const LEDGES := [
 
 var player: CharacterBody2D
 var pause_menu: CanvasLayer
-var lagoon: Area2D
-var water_visual: Polygon2D
-var water_texture: ImageTexture
 var footer: Label
 var run_exit: Area2D
 @export var hub_mode := false
@@ -156,54 +153,19 @@ func _ground(label: String, points: PackedVector2Array, surface_count: int, root
 	add_child(ground)
 
 func _build_water() -> void:
-	# Polygon2D solo envía sus UV al renderer cuando tiene textura asignada.
-	var pixel := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-	pixel.fill(Color.WHITE)
-	water_texture = ImageTexture.create_from_image(pixel)
-	water_visual = Polygon2D.new()
-	water_visual.texture = water_texture
-	water_visual.name = "LagoonWater"
-	water_visual.z_index = 1
-	water_visual.polygon = PackedVector2Array([Vector2(2000, 96), Vector2(4400, 96), Vector2(4200, 260), Vector2(2200, 260)])
-	water_visual.uv = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(0.9167, 1), Vector2(0.0833, 1)])
-	var material := ShaderMaterial.new()
-	material.shader = WATER
-	water_visual.material = material
-	add_child(water_visual)
-	lagoon = Area2D.new()
-	lagoon.name = "Lagoon"
-	lagoon.collision_layer = 0
-	lagoon.collision_mask = 1
-	var shape := CollisionPolygon2D.new()
-	shape.polygon = water_visual.polygon
-	lagoon.add_child(shape)
-	lagoon.body_entered.connect(_on_water_entered)
+	# Misma zona, efectos y física que el canal de las fábricas. Las orillas siguen BanksAndBasin.
+	var lagoon := WATER.new()
+	lagoon.name = "LagoonWater"
+	lagoon.position = Vector2(3200, WATER_SURFACE)
+	lagoon.size = Vector2(2400, 260 - WATER_SURFACE)
+	lagoon.bank_inset = 200.0
 	add_child(lagoon)
 
-func _on_water_entered(body: Node2D) -> void:
-	if body != player or player.global_position.y < WATER_SURFACE - 12:
-		return
-	var drops := CPUParticles2D.new()
-	drops.position = Vector2(player.position.x, WATER_SURFACE)
-	drops.z_index = 3
-	drops.one_shot = true
-	drops.amount = 14
-	drops.lifetime = 0.65
-	drops.explosiveness = 1.0
-	drops.direction = Vector2.UP
-	drops.spread = 65
-	drops.gravity = Vector2(0, 340)
-	drops.initial_velocity_min = 45
-	drops.initial_velocity_max = 110
-	drops.scale_amount_min = 1.5
-	drops.scale_amount_max = 3
-	drops.color = Color("b8f5d7")
-	add_child(drops)
-	get_tree().create_timer(1.0).timeout.connect(drops.queue_free)
-
 func _build_waterfall() -> void:
+	var pixel := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	pixel.fill(Color.WHITE)
 	var waterfall := Polygon2D.new()
-	waterfall.texture = water_texture
+	waterfall.texture = ImageTexture.create_from_image(pixel)
 	waterfall.name = "SpringWaterfall"
 	waterfall.z_index = -5
 	waterfall.polygon = PackedVector2Array([

@@ -456,6 +456,7 @@ const SSS_RANK := 6
 @export var wallride_speed := 430.0
 # El wallride sube siempre la misma distancia desde donde tocas la pared, aunque mantengas o sueltes el dash.
 @export var wallride_distance := 120.0
+@export var wall_dash_distance := 80.0
 # Al final del wallride (y en el enganche) el agarre llega más alto: ayuda para no quedarse a un pelo del borde.
 @export var wallride_mantle_reach := 64.0
 @export var running_wall_cling_time := 0.35
@@ -500,7 +501,11 @@ var sprint_direction := 1
 var sprint_turn_timer := 0.0
 var sprint_turn_direction := 0
 var long_jump_squat_timer := 0.0
-var long_jump_active := false
+var long_jump_active := false:
+	set(value):
+		long_jump_active = value
+		if not value:
+			screw_flight = false
 var long_jump_chain_timer := 0.0
 var bunnyhop_bonus := 0.0
 var bunnyhop_chain := 0
@@ -511,6 +516,7 @@ var backflip_elapsed := 0.0
 var backflip_rotation_duration := 0.0
 var backflip_chain_timer := 0.0
 var frontflip_active := false
+var screw_flight := false
 var current_health := 0
 var light_combo_step := 0
 var light_combo_window_timer := 0.0
@@ -608,6 +614,8 @@ var wallride_target := 0.0
 var jump_origin_y := 0.0
 # Un wallride por salto desde el suelo: entre pared y pared se usa el enganche normal.
 var wallride_available := true
+# Una trepada manual por salto. Perder el contacto un frame no devuelve la carga.
+var wall_dash_ready := true
 var dash_jump_buffered := false
 var wall_embed_normal := 0
 var wall_cling_direction := 0
@@ -779,7 +787,15 @@ func _physics_process(delta: float) -> void:
 			_try_roar_jump_cancel()
 		elif attack_mode == ATTACK_GROUND_CHARGED or attack_mode == ATTACK_LIGHT_CHARGED_AIR:
 			_start_spin_attack()
-		elif _try_start_spin_jump_cancel():
+		elif attack_mode == ATTACK_SPIN or screw_flight:
+			# Solo una pulsación nueva en el aire; nunca dejarla pendiente para el aterrizaje.
+			if not is_on_floor() and air_jumps_remaining > 0:
+				if attack_mode == ATTACK_SPIN:
+					_cancel_attack_for_chain()
+					_continue_screw_flight()
+				_perform_frontflip()
+		elif attack_mode == ATTACK_UPPERCUT:
+			# El salto bloqueado no debe dispararse al terminar el golpe.
 			pass
 		elif _try_start_running_wall_jump():
 			pass
@@ -934,6 +950,7 @@ func _physics_process(delta: float) -> void:
 		frontflip_active = false
 		jump_cut_available = false
 		wallride_available = true
+		wall_dash_ready = true
 		bounce_chain = 0
 		if long_jump_active:
 			_land_long_jump(move_input)
@@ -1023,6 +1040,7 @@ func _update_movement_fx(delta: float, was_on_floor: bool, air_jumps_before: int
 		Sfx.play("step", 0.0, 1.15 if is_sprinting else 1.0)
 
 func _spawn_walljump_fx(away_direction: int) -> void:
+	wall_dash_ready = true
 	var point := global_position + Vector2(-away_direction * 10.0, -12.0)
 	Fx.dust(get_parent(), point, Vector2(away_direction, -0.3), 8, 1.3, 0.8)
 	Sfx.play("wall_jump")
@@ -1237,6 +1255,8 @@ func _update_character_animation() -> void:
 			next_animation = ANIMATION_FRONTFLIP
 		else:
 			next_animation = ANIMATION_AERIAL_STALL
+	elif screw_flight:
+		next_animation = ANIMATION_AERIAL_STALL
 	elif wall_embedded:
 		next_animation = ANIMATION_WALL_SLIDE
 	elif wall_jump_animation_timer > 0.0 and not is_on_floor():
@@ -1636,6 +1656,8 @@ func _apply_horizontal_movement(move_input: float, delta: float) -> void:
 		# Tras recibir daño el retroceso manda y solo se frena con la fricción del aire.
 		velocity.x = move_toward(velocity.x, 0.0, air_friction * delta)
 		return
+	if _carrying_uppercut_speed() and velocity.x * move_input >= 0.0 and absf(velocity.x) >= air_max_speed:
+		return
 	if is_crouching():
 		velocity.x = 0.0
 		return
@@ -1810,7 +1832,32 @@ func _start_running_wall_cling() -> void:
 	if jump_buffer_timer > 0.0:
 		_try_start_running_wall_jump()
 
-func _start_wallride() -> void:
+func _try_wall_dash() -> bool:
+	if not _can_wall_jump() or not is_on_wall():
+		return false
+	# Apuntar hacia fuera siempre permite separarse con un dash normal.
+	if signf(Input.get_axis("move_left", "move_right")) == wall_contact_direction:
+		return false
+	if wallride_active or not wall_dash_ready:
+		return true
+	if not (_is_wall_sliding() or wall_cling_timer > 0.0 or wall_embedded):
+		return false
+	if hurt_lock_timer > 0.0 or block_stun_timer > 0.0 or Input.is_action_just_pressed("jump"):
+		return true
+	wall_dash_ready = false
+	wall_embedded = false
+	wall_cling_timer = 0.0
+	jump_buffer_timer = 0.0
+	coyote_timer = 0.0
+	jump_cut_available = false
+	_stop_sprint()
+	long_jump_active = false
+	frontflip_active = false
+	backflip_active = false
+	_start_wallride(true)
+	return true
+
+func _start_wallride(manual := false) -> void:
 	# Saltar corriendo contra una pared: sube por ella una distancia fija.
 	wall_cling_direction = int(sign(get_wall_normal().x))
 	if wall_cling_direction == 0:
@@ -1819,7 +1866,7 @@ func _start_wallride() -> void:
 	wallride_active = true
 	wallride_risen = 0.0
 	Ferocity.add("wallride", 9.0, "WALLRIDE")
-	wallride_target = wallride_distance
+	wallride_target = wall_dash_distance if manual else wallride_distance
 	wall_contact_direction = wall_cling_direction
 	wall_visual_direction = wall_cling_direction
 	facing = -wall_cling_direction
@@ -1877,8 +1924,7 @@ func take_damage(amount: int, source_position: Vector2, attacker: Node = null, e
 		if attacker and attacker.has_method("on_deflected"):
 			attacker.on_deflected(self)
 			Stats.add("parries")
-			_reward_perfect_guard()
-			Sfx.play("parry")
+			_on_perfect_guard()
 			_apply_hitstop(hitstop_deflect)
 			# Riposte: durante un instante el siguiente ataque fuerte hace el doble de daño.
 			riposte_timer = riposte_duration
@@ -2628,7 +2674,7 @@ func _start_roar() -> void:
 	if not stunned:
 		velocity *= roar_momentum_keep
 	roar_active = true
-	Sfx.play("shine")
+	Sfx.play("shine_pulse")
 	Sfx.play("roar_parry")
 	Sfx.start_loop("shine_hold")
 	Stats.add("roars")
@@ -2737,7 +2783,9 @@ func is_perfect_shine() -> bool:
 	# Las frames del parry: devolver aquí es una perfect devolución.
 	return _is_roar_invincible()
 
-func _reward_perfect_guard() -> void:
+func _on_perfect_guard() -> void:
+	Sfx.play("parry")
+	Sfx.play("shine")
 	# Un pago por rugido aunque coincidan varios proyectiles y un golpe.
 	if roar_focus_paid or not Upgrades.active:
 		return
@@ -2751,14 +2799,14 @@ func on_projectile_reflected(perfect: bool = false) -> void:
 	_apply_hitstop(0.07 if perfect else 0.04)
 	# Devolver un proyectil abre el riposte, igual que un parry (no saca del empuje de un bloqueo).
 	riposte_timer = riposte_duration
-	Sfx.play("parry" if perfect else "block")
 	if perfect:
-		_reward_perfect_guard()
+		_on_perfect_guard()
 		Fx.text(get_parent(), global_position + Vector2(0, -62), "¡PERFECTO!", Color(1.0, 0.95, 0.6))
 		_camera_kick(0.25, 0.02)
-	elif not screw_reflecting:
-		# Los proyectiles gastan durabilidad (salvo en la perfect devolución).
-		_change_shine_durability(-shine_reflect_cost)
+	else:
+		Sfx.play("block")
+		if not screw_reflecting:
+			_change_shine_durability(-shine_reflect_cost)
 
 # ---------- Bloqueo y durabilidad del shine
 
@@ -3089,7 +3137,8 @@ func _apply_sprint_movement(move_input: float, delta: float) -> void:
 	if not is_on_floor():
 		# En el aire corriendo (p. ej. tras rebotar con el heavy) se conserva el impulso
 		# hacia delante y se puede usar el salto aéreo.
-		velocity.x = sprint_direction * (sprint_speed + (execution_air_exit_boost if execution_air_boost_active else 0.0))
+		if not _carrying_uppercut_speed() or velocity.x * sprint_direction < sprint_speed:
+			velocity.x = sprint_direction * (sprint_speed + (execution_air_exit_boost if execution_air_boost_active else 0.0))
 		_apply_gravity(delta)
 		_consume_sprint_air_jump()
 		return
@@ -3203,6 +3252,11 @@ func _apply_light_charged_air_movement() -> void:
 
 func _apply_spin_attack_movement(delta: float) -> void:
 	_apply_gravity(delta)
+
+func _carrying_uppercut_speed() -> bool:
+	# No volver a la velocidad base al acabar el golpe. Usar la velocidad real, nunca
+	# restaurar un impulso que una pared u otra acción ya interrumpió.
+	return not is_on_floor() and (execution_air_exit in [ExecutionAirExit.UPPERCUT_RISE, ExecutionAirExit.UPPERCUT_FLIP] or aerial_stall_pose)
 
 func _apply_uppercut_movement(delta: float) -> void:
 	var forward_speed := facing * light_uppercut_forward_speed
@@ -3492,14 +3546,17 @@ func _start_uppercut_attack(from_air: bool) -> void:
 	jump_cut_available = false
 	# Sale del suelo por el uppercut: no hay coyote time que convierta el siguiente salto en uno de suelo.
 	coyote_timer = 0.0
+	jump_buffer_timer = 0.0
 	uppercut_pose_timer = 0.35
 	uppercut_chain_timer = light_uppercut_duration + UPPERCUT_CHAIN_WINDOW
 	aerial_stall_pose = true
 	jump_squat_timer = 0.0
 	velocity.x = facing * max(abs(velocity.x), light_uppercut_forward_speed)
 	velocity.y = light_uppercut_velocity
-	# Corte en el aire por donde sube el uppercut: se queda flotando y se desvanece.
-	Fx.air_cut(get_parent(), global_position + Vector2(facing * 14.0, 6.0), Ferocity.style_color(), facing < 0, 1.5)
+	var trail := UppercutTrail.new()
+	trail.name = "UppercutTrail"
+	add_child(trail)
+	trail.begin(Ferocity.style_color())
 	_set_attack_active(true)
 	_update_attack_animation()
 	_refresh_attack_hits()
@@ -3509,6 +3566,9 @@ func _start_spin_attack() -> void:
 		return
 
 	attack_mode = ATTACK_SPIN
+	coyote_timer = 0.0
+	jump_buffer_timer = 0.0
+	jump_cut_available = false
 	Sfx.play("spin")
 	attack_timer = spin_attack_duration
 	attack_targets_hit.clear()
@@ -3584,14 +3644,7 @@ func _end_attack() -> void:
 		frontflip_elapsed = 0.0
 		execution_air_exit = ExecutionAirExit.UPPERCUT_RISE
 	elif ending_mode == ATTACK_SPIN and not is_on_floor():
-		# Conserva el lanzamiento y abre el bunnyhop al aterrizar, manteniendo correr.
-		aerial_stall_pose = true
-		if _sprint_held():
-			long_jump_active = true
-			frontflip_active = true
-			frontflip_elapsed = frontflip_rotation_duration
-			sprint_direction = facing
-			bunnyhop_bonus = maxf(absf(velocity.x) - long_jump_horizontal_speed, 0.0)
+		_continue_screw_flight()
 	elif ending_mode == ATTACK_HEAVY_GROUND:
 		velocity.x = facing * ground_heavy_end_speed
 		heavy_morph_recovery_timer = 0.09
@@ -3794,7 +3847,7 @@ func _update_attack_effects() -> void:
 		ATTACK_SPIN:
 			_effect_spin()
 		ATTACK_UPPERCUT:
-			_effect_uppercut()
+			_hide_effect_strokes(0)
 		ATTACK_HEAVY, ATTACK_HEAVY_GROUND:
 			_effect_liquid_bite()
 
@@ -3809,10 +3862,20 @@ func _effect_claw_slash() -> void:
 	# altura del brazo que sube.
 	claw_slash_sprite.flip_v = light_combo_step == 1
 	claw_slash_sprite.frame = (4 if finisher else 0) + mini(int(progress * 4.0), 3)
-	var lift := Vector2(0.0, -14.0) if light_combo_step == 2 else Vector2.ZERO
-	claw_slash_sprite.position = claw_arc_center + _get_claw_center_offset() + Vector2(26.0, -4.0) + lift
-	claw_slash_sprite.scale = Vector2.ONE * (142.0 if finisher else 112.0) / 512.0
-	claw_slash_sprite.rotation = deg_to_rad(-20.0 if light_combo_step == 1 else (-30.0 if light_combo_step == 2 else -10.0))
+	if finisher:
+		claw_slash_sprite.position = claw_arc_center + _get_claw_center_offset() + Vector2(26, -4)
+		claw_slash_sprite.rotation = deg_to_rad(-10.0)
+	else:
+		# Puntas de las garras en las dos poses activas de cada atlas de 512 px.
+		# El Pivot de la hitbox está desplazado incluso al mirar a la izquierda.
+		var descending := light_combo_step == 1
+		var hand := Vector2(218, 196) if progress < 0.5 else Vector2(160, 160)
+		if not descending:
+			hand = Vector2(156, 400) if progress < 0.5 else Vector2(168, 450)
+		var scale_factor: float = CHARACTER_VISUAL_SCALE * ARCADE_SIZE_FIX.get(_get_light_hit_animation(), 1.0)
+		claw_slash_sprite.global_position = to_global(hand * Vector2(facing, -1) * scale_factor)
+		claw_slash_sprite.rotation = deg_to_rad(-8.0 if descending else -12.0)
+	claw_slash_sprite.scale = Vector2.ONE * (142.0 if finisher else 86.0) / 512.0
 	claw_slash_sprite.modulate.a = _effect_fade(progress, 0.6)
 
 func _effect_claw_slash_legacy() -> void:
@@ -3840,6 +3903,7 @@ func _effect_charged_lunge() -> void:
 	claw_slash_sprite.visible = true
 	claw_slash_sprite.z_index = -1
 	claw_slash_sprite.flip_h = false
+	claw_slash_sprite.flip_v = false
 	claw_slash_sprite.frame = mini(int(progress * 4.0), 3)
 	claw_slash_sprite.position = Vector2(43.0, -14.0)
 	claw_slash_sprite.scale = Vector2(0.25, 0.15)
@@ -3864,22 +3928,45 @@ func _effect_charged_lunge_legacy() -> void:
 		var width: float = 6.0 if index == 1 else 4.5
 		_set_effect_stroke(index, points, width, EFFECT_PALETTE_SILVER, alpha)
 
-func _effect_uppercut() -> void:
-	# El sprite del uppercut es solo la pose: el golpe se dibuja con dos medias lunas doradas que suben
-	# por delante siguiendo la hitbox, y una estela vertical del puño.
-	var progress: float = 1.0 - (attack_timer / light_uppercut_duration)
-	var sweep: float = 1.0 - pow(1.0 - progress, 2.0)
-	var start_angle: float = deg_to_rad(70.0)
-	var head: float = lerp(start_angle, deg_to_rad(-115.0), max(sweep, 0.2))
-	var rise: float = lerp(6.0, -40.0, progress)
-	for index in range(2):
-		var radius: float = 36.0 + index * 14.0
-		var width: float = 9.0 if index == 0 else 6.0
-		_set_effect_stroke(index, _effect_arc_points(Vector2(8.0, -14.0 + rise * 0.4), Vector2(radius * 0.85, radius), start_angle, head - index * 0.14), width, EFFECT_PALETTE_GOLD, 1.0)
-	var streak := PackedVector2Array()
-	for step in range(6):
-		streak.append(Vector2(12.0, lerp(24.0, rise - 34.0, step / 5.0)))
-	_set_effect_stroke(2, streak, 7.0, EFFECT_PALETTE_GOLD, 0.9)
+class UppercutTrail extends Line2D:
+	var core := Line2D.new()
+	var fading := false
+
+	func begin(color: Color) -> void:
+		top_level = true
+		global_transform = Transform2D.IDENTITY
+		z_index = 4
+		width = 11.0
+		gradient = Gradient.new()
+		gradient.colors = PackedColorArray([Color(color, 0.0), Color(color, 0.85)])
+		width_curve = Curve.new()
+		width_curve.add_point(Vector2.ZERO)
+		width_curve.add_point(Vector2(0.82, 1.0))
+		width_curve.add_point(Vector2(1.0, 0.12))
+		core.width_curve = width_curve
+		core.width = 4.0
+		core.gradient = Gradient.new()
+		core.gradient.colors = PackedColorArray([Color(1, 0.75, 0.2, 0), Color(1, 1, 0.86)])
+		add_child(core)
+
+	# Como hijo se actualiza después de mover y alinear al jugador. Los puntos no heredan su avance.
+	func _physics_process(delta: float) -> void:
+		var player: CharacterBody2D = get_parent()
+		var sprite: AnimatedSprite2D = player.animated_sprite
+		if fading or player.attack_mode != ATTACK_UPPERCUT or sprite.animation != ANIMATION_UPPERCUT or player.dead:
+			fading = true
+			modulate.a = move_toward(modulate.a, 0.0, delta / 0.18)
+			if modulate.a <= 0.0:
+				queue_free()
+			return
+		visible = not player.show_hitbox_debug
+		# Nudillos en viridy_uppercut.png, con un pequeño adelanto hacia arriba y hacia fuera.
+		var knuckle := Vector2(920, 72) - UPPERCUT_REGION.get_center()
+		knuckle.x *= player.facing
+		var tip := sprite.to_global(knuckle) + Vector2(player.facing * 4, -3)
+		if get_point_count() == 0 or points[-1].distance_squared_to(tip) > 0.25:
+			add_point(tip)
+			core.add_point(tip)
 
 func _effect_spin() -> void:
 	# Tres brazos de espiral: el radio crece a medida que el viento envuelve el ouroboros.
@@ -4177,7 +4264,9 @@ func _on_hitbox_area_entered(area: Area2D) -> void:
 	_hit_area(area)
 
 func _start_dash() -> void:
-	if dash_timer > 0.0 or dash_cooldown_timer > 0.0 or _is_attack_active() or combo.blocks_dash():
+	if dash_timer > 0.0 or _is_attack_active() or combo.blocks_dash():
+		return
+	if _try_wall_dash() or dash_cooldown_timer > 0.0:
 		return
 	execution_air_boost_active = false
 	execution_air_exit = ExecutionAirExit.NONE
@@ -4432,14 +4521,12 @@ func _update_facing_visual() -> void:
 	dash_visual.position.x = -10.0 * facing
 	dash_visual.scale.x = abs(dash_visual.scale.x) * facing
 
-func _try_start_spin_jump_cancel() -> bool:
-	if attack_mode != ATTACK_SPIN or is_on_floor() or air_jumps_remaining <= 0:
-		return false
-
-	_cancel_attack_for_chain()
-	air_jumps_remaining -= 1
-	velocity.y = jump_velocity
-	return true
+func _continue_screw_flight() -> void:
+	# El lanzamiento sigue como salto largo, sin simular un frontflip ya gastado.
+	screw_flight = true
+	long_jump_active = true
+	sprint_direction = facing
+	bunnyhop_bonus = maxf(absf(velocity.x) - long_jump_horizontal_speed, 0.0)
 
 func _wants_uppercut_attack() -> bool:
 	return Input.is_action_pressed("move_up")
@@ -4500,6 +4587,7 @@ func _respawn_player() -> void:
 	wall_embedded = false
 	wallride_active = false
 	wallride_available = true
+	wall_dash_ready = true
 	dash_jump_buffered = false
 	mantle_active = false
 	_end_roar()

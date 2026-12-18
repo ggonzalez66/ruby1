@@ -20,6 +20,7 @@ const MIX := {
 	"dash": [-6.0, 0.06], "swing_light": [-5.0, 0.1], "swing_heavy": [-3.0, 0.05], "dash_attack": [-4.0, 0.06],
 	"uppercut": [-3.0, 0.05], "spin": [-3.0, 0.04], "hit_light": [-2.0, 0.1], "hit_heavy": [0.0, 0.06],
 	"heavy_land": [-1.0, 0.04], "bounce": [-4.0, 0.06], "shine": [-4.0, 0.03], "parry": [-1.0, 0.02],
+	"shine_pulse": [-5.0, 0.03],
 	"block": [-3.0, 0.06], "shine_break": [-1.0, 0.0], "hurt": [-2.0, 0.05], "death": [0.0, 0.0],
 	"enemy_die": [-3.0, 0.08], "enemy_swing": [-7.0, 0.06], "knife_throw": [-5.0, 0.06],
 	"knife_hit": [-5.0, 0.08], "knife_catch": [-8.0, 0.05], "rank_up": [-9.0, 0.0], "growl": [-5.0, 0.03], "fire_breath": [-22.0, 0.0],

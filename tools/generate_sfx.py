@@ -321,6 +321,15 @@ def shine():
     return finish(drive(mix(gain(zip_up, 0.55), plasma, gold, gain(body, 0.7)), 1.6))
 
 
+def shine_pulse():
+    # Onda expansiva: golpe grave, descarga descendente y aire que se apaga con el campo.
+    d = 0.32
+    body = mul(osc(d, sweep(310, 62, 0.11)), env(d, 0.002, 0.23))
+    arc = mul(osc(d, sweep(1800, 210, 0.13), "triangle"), env(d, 0.001, 0.16))
+    air = mul(bandpass(noise(d, 401), 360, sweep(8800, 900, 0.20)), env(d, 0.003, 0.25))
+    return finish(drive(mix(body, gain(arc, 0.52), gain(air, 1.25)), 1.5))
+
+
 def shine_hold():
     # Campo de fuerza constante. La opción se elige en tools/forcefield_hum.py.
     return build_hum()

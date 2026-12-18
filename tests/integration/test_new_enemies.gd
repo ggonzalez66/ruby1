@@ -301,6 +301,29 @@ func _run() -> void:
 	clear_enemies()
 	await frames(2)
 
+	print("== Misiles del mecha: plataforma sobre el hombro")
+	var ledge: StaticBody2D = load("res://platform.gd").new()
+	ledge.position = GROUND + Vector2(500, -300)
+	ledge.size = Vector2(240, 20)
+	level.add_child(ledge)
+	await frames(2)
+	var rising: Area2D = load("res://missile.gd").new()
+	rising.target = ledge.position + Vector2(0, 300)
+	rising.velocity = Vector2(0, -560)
+	rising.position = ledge.position + Vector2(0, 100)
+	level.add_child(rising)
+	await frames(20)
+	check(is_instance_valid(rising) and not rising.planted and rising.position.y < ledge.position.y - 10, "atraviesa la plataforma durante el lanzamiento")
+	for i in range(90):
+		if not is_instance_valid(rising) or rising.planted:
+			break
+		await frames(1)
+	check(is_instance_valid(rising) and rising.planted and rising.ground_normal == Vector2.UP and absf(rising.position.y - ledge.position.y + 14) < 1, "al caer se clava sobre la misma plataforma")
+	if is_instance_valid(rising):
+		rising.queue_free()
+	ledge.queue_free()
+	await frames(2)
+
 	print("== Misiles del mecha: se clavan y estallan solos en área")
 	for case in [[60.0, true, "a 60 px la explosión la alcanza"], [300.0, false, "a 300 px queda fuera del área"]]:
 		await reset()

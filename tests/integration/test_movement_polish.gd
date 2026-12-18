@@ -120,10 +120,12 @@ func _run() -> void:
 
 	print("== Parry: voz y ondas iniciales")
 	await reset_player()
+	var sounds: Dictionary = root.get_node("Sfx").last_played
+	sounds.clear()
 	player._start_roar()
 	var waves := arena.get_node_or_null("RoarShockwaves")
 	check(waves != null and waves.get_child_count() == 3, "el inicio del parry lanza tres shockwaves")
-	check(root.get_node("Sfx").last_played.has("shine") and root.get_node("Sfx").last_played.has("roar_parry"), "rugido superpuesto al sonido del shine")
+	check(sounds.has("shine_pulse") and sounds.has("roar_parry") and not sounds.has("shine"), "el rugido arranca con el pulso, sin el acento del parry")
 	player._end_roar()
 	await frames(25)
 	check(not is_instance_valid(waves), "las ondas se liberan tras la ventana inicial")

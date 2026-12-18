@@ -11,6 +11,11 @@ extends Node2D
 		queue_redraw()
 @export var tint := Color(0.16, 0.5, 0.62, 0.46)
 @export var draw_body := true
+# Cada orilla puede estrecharse hacia el fondo. Cero conserva las piscinas rectangulares.
+@export var bank_inset := 0.0:
+	set(value):
+		bank_inset = maxf(value, 0.0)
+		queue_redraw()
 
 var clock := 0.0
 
@@ -19,8 +24,17 @@ func _ready() -> void:
 	z_index = 7
 
 func contains(point: Vector2) -> bool:
-	var local := point - global_position
-	return local.x >= -size.x * 0.5 and local.x <= size.x * 0.5 and local.y >= 0.0 and local.y <= size.y
+	var local := to_local(point)
+	return local.y >= 0.0 and local.y <= size.y and absf(local.x) <= _half_width(local.y)
+
+func _half_width(depth: float) -> float:
+	return maxf(0.0, size.x * 0.5 - bank_inset * depth / maxf(size.y, 0.001))
+
+func _band(top: float, color: Color) -> void:
+	var a := _half_width(top)
+	var b := _half_width(size.y)
+	draw_colored_polygon(PackedVector2Array([Vector2(-a, top), Vector2(a, top),
+		Vector2(b, size.y), Vector2(-b, size.y)]), color)
 
 func surface_y() -> float:
 	return global_position.y
@@ -42,9 +56,9 @@ func _draw() -> void:
 	if not draw_body:
 		return
 	var half := size.x * 0.5
-	draw_rect(Rect2(-half, 0, size.x, size.y), tint)
+	_band(0.0, tint)
 	# Más oscura al fondo.
-	draw_rect(Rect2(-half, size.y * 0.55, size.x, size.y * 0.45), Color(0.02, 0.12, 0.2, 0.25))
+	_band(size.y * 0.55, Color(0.02, 0.12, 0.2, 0.25))
 	# Superficie que ondula, con brillos.
 	var points := PackedVector2Array()
 	var x := -half
