@@ -314,6 +314,7 @@ const DAMAGE_WALL_EXPLOSION := 2
 @export var ground_friction := 2600.0
 @export var air_friction := 900.0
 @export var jump_velocity := -560.0
+@export var full_hop_scale := 1.25
 @export var jump_cut_velocity := -220.0
 @export var max_air_jumps := 1
 @export var gravity := 1500.0
@@ -522,6 +523,7 @@ var light_combo_step := 0
 var light_combo_window_timer := 0.0
 var light_combo_queued := false
 var jump_cut_available := false
+var ground_hop_rising := false
 var has_knife := true
 var pistol_shots := 0
 var pistol_ammo := PISTOL_MAGAZINE
@@ -867,6 +869,9 @@ func _physics_process(delta: float) -> void:
 				_resume_roar_momentum()
 	_update_roar_aura()
 
+	# Solo el movimiento normal conserva el arco del salto de suelo.
+	var was_ground_hop_rising := ground_hop_rising
+	ground_hop_rising = false
 	if combo.active:
 		combo.apply_movement(delta, move_input)
 	elif mantle_active:
@@ -898,6 +903,7 @@ func _physics_process(delta: float) -> void:
 	elif _uses_sprint_movement():
 		_apply_sprint_movement(move_input, delta)
 	else:
+		ground_hop_rising = was_ground_hop_rising and not in_water
 		_apply_gravity(delta)
 		_consume_jump_buffer()
 		_apply_horizontal_movement(move_input, delta)
@@ -949,6 +955,7 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		frontflip_active = false
 		jump_cut_available = false
+		ground_hop_rising = false
 		wallride_available = true
 		wall_dash_ready = true
 		bounce_chain = 0
@@ -1571,6 +1578,23 @@ func _apply_gravity(delta: float) -> void:
 	var gravity_scale: float = fall_gravity_multiplier if velocity.y > 0.0 else 1.0
 	if attack_mode == ATTACK_HEAVY:
 		gravity_scale = heavy_attack_fall_gravity_multiplier if velocity.y > 0.0 else heavy_attack_rise_gravity_multiplier
+	elif ground_hop_rising:
+		if velocity.y >= 0.0:
+			ground_hop_rising = false
+		elif not Input.is_action_pressed("jump"):
+			# Limita el ápice del toque al salto anterior, descontando lo ya subido.
+			# El medio paso corrige la integración discreta de la física de Godot.
+			var half_step := gravity * delta * 0.5
+			var launch_speed := -jump_velocity
+			var short_height := launch_speed * (launch_speed + 2.0 * half_step) / (2.0 * gravity)
+			var remaining_height := maxf(0.0, short_height - (jump_origin_y - global_position.y))
+			var cut_speed := sqrt(2.0 * gravity * remaining_height + half_step * half_step) - half_step
+			velocity.y = maxf(move_toward(velocity.y, 0.0, gravity * delta), -cut_speed)
+			ground_hop_rising = false
+			jump_cut_available = false
+			return
+		else:
+			gravity_scale = full_hop_scale
 
 	var target_fall_speed: float = max_fall_speed
 	if _is_wall_sliding():
@@ -1582,6 +1606,7 @@ func _apply_gravity(delta: float) -> void:
 
 	if velocity.y >= 0.0:
 		jump_cut_available = false
+		ground_hop_rising = false
 	# Soltar salto solo recorta saltos normales; no frena uppercuts, rebotes ni saltos de carrera.
 	if Input.is_action_just_released("jump") and jump_cut_available and velocity.y < jump_cut_velocity and attack_mode != ATTACK_HEAVY and not backflip_active and not long_jump_active:
 		velocity.y = jump_cut_velocity
@@ -1599,13 +1624,15 @@ func _consume_jump_buffer() -> void:
 		jump_buffer_timer = 0.0
 		coyote_timer = 0.0
 		wall_contact_direction = 0
-		velocity.y = jump_velocity
+		ground_hop_rising = not in_water
+		velocity.y = jump_velocity * full_hop_scale if ground_hop_rising and Input.is_action_pressed("jump") else jump_velocity
 		jump_squat_timer = 0.07
 		jump_cut_available = true
 		jump_origin_y = global_position.y
 		return
 
 	if _can_wall_jump():
+		ground_hop_rising = false
 		jump_buffer_timer = 0.0
 		coyote_timer = 0.0
 		air_jumps_remaining = max_air_jumps
@@ -1628,7 +1655,7 @@ func _consume_jump_buffer() -> void:
 	jump_buffer_timer = 0.0
 	air_jumps_remaining -= 1
 	aerial_stall_pose = false
-	if velocity.y < jump_velocity:
+	if velocity.y < jump_velocity and not ground_hop_rising:
 		# Ya sube más rápido que un salto (p. ej. tras un uppercut): el doble salto suma un
 		# empujón en vez de frenar la subida.
 		velocity.y = max(velocity.y + jump_velocity * 0.35, jump_velocity * 1.9)
@@ -1636,6 +1663,7 @@ func _consume_jump_buffer() -> void:
 	else:
 		velocity.y = jump_velocity
 		jump_cut_available = true
+	ground_hop_rising = false
 	animated_sprite.play(ANIMATION_JUMP)
 
 func is_crouching() -> bool:
@@ -2161,6 +2189,7 @@ func _release_drop_through() -> void:
 	drop_through_platform = null
 
 func _cancel_all_states() -> void:
+	ground_hop_rising = false
 	if combo != null:
 		combo.cancel()
 	heavy_morph_recovery_timer = 0.0
@@ -2704,6 +2733,7 @@ func _try_roar_jump_cancel() -> void:
 	if not grounded and air_jumps_remaining <= 0:
 		return
 	_end_roar()
+	ground_hop_rising = false
 	jump_buffer_timer = 0.0
 	if grounded:
 		coyote_timer = 0.0
