@@ -115,7 +115,7 @@ func _run() -> void:
 	check(menu.is_open() and paused, "se abre la pantalla y pausa")
 	check(menu.stage == menu.Stage.FREE and menu.cards.size() == 3, "tres cartas gratis")
 	check(root.gui_get_focus_owner() != null, "con foco para el mando")
-	check(not menu.continue_button.visible, "la gratis no se puede saltar")
+	check(menu.continue_button.visible and menu.continue_button.text == "Ir a la tienda sin mejora", "se puede omitir la carta gratis sin perder la tienda")
 	var first_cards: Array = menu.cards.map(func(card): return card["key"])
 	menu.reroll()
 	check(upgrades.rubies == 25, "el reroll cuesta 5 (%d)" % upgrades.rubies)

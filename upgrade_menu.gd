@@ -75,6 +75,14 @@ func close() -> void:
 	get_tree().paused = false
 	closed.emit()
 
+func _continue_without_card() -> void:
+	if not is_open() or is_confirming():
+		return
+	if stage == Stage.FREE and not free_only:
+		_open_shop()
+	else:
+		close()
+
 func _input(event: InputEvent) -> void:
 	# Aquí no se puede abrir la pausa ni salir sin decidir; cancelar solo vuelve de la confirmación.
 	if is_open() and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
@@ -183,8 +191,10 @@ func _render() -> void:
 			first = button
 	reroll_button.text = "Reroll (−%d rubíes)" % Upgrades.REROLL_COST
 	reroll_button.disabled = Upgrades.rubies < Upgrades.REROLL_COST or (persistent_shop and bought.size() >= cards.size())
-	continue_button.visible = not free
-	continue_button.text = "Salir de la tienda" if persistent_shop else "Continuar"
+	if free:
+		continue_button.text = "Continuar sin mejora" if free_only else "Ir a la tienda sin mejora"
+	else:
+		continue_button.text = "Salir de la tienda" if persistent_shop else "Continuar"
 	if first != null:
 		first.grab_focus()
 	elif not reroll_button.disabled:
@@ -277,7 +287,7 @@ func _build() -> void:
 	continue_button = Button.new()
 	continue_button.text = "Continuar"
 	continue_button.custom_minimum_size = Vector2(240, 46)
-	continue_button.pressed.connect(close)
+	continue_button.pressed.connect(_continue_without_card)
 	buttons.add_child(continue_button)
 
 func _build_confirm(parent: Control) -> void:

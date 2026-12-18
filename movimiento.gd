@@ -9,6 +9,14 @@ extends CharacterBody2D
 @export var uppercut_flip_lead_time := 0.18
 @export var uppercut_flip_duration := 0.24
 
+const RUSH_DURATION := 0.78
+const RUSH_INTERVAL := 0.085
+const RUSH_LIMIT := 6
+var rush_hits := -1 # -1: remate convencional; 0..6: golpes extra de apertura.
+var rush_next := 0.0
+var rush_armed := false
+var rush_hint: Label
+var rush_meter: ProgressBar
 var execution_core: Node2D
 var execution_started := false
 var execution_previous_z := 0
@@ -742,7 +750,7 @@ func _physics_process(delta: float) -> void:
 	_update_wall_state()
 	_update_timers(delta)
 	combo.tick(delta)
-	var move_input: float = Input.get_axis("move_left", "move_right")
+	var move_input: float = wrath.movement_axis(Input.get_axis("move_left", "move_right"))
 	_interrupt_execution_air_exit()
 
 	if was_on_floor:
@@ -904,7 +912,7 @@ func _physics_process(delta: float) -> void:
 
 	# El ataque en carrera aéreo (y su giro) contra una pared, manteniendo correr, entra en el wallride
 	# sin perder el flow.
-	var attack_into_wall: bool = is_on_wall() and not is_on_floor() and Input.is_action_pressed("dash") and (attack_mode == ATTACK_LIGHT_CHARGED_AIR or attack_mode == ATTACK_SPIN or attack_mode == ATTACK_UPPERCUT) and int(sign(get_wall_normal().x)) == -facing
+	var attack_into_wall: bool = is_on_wall() and not is_on_floor() and _sprint_held() and (attack_mode == ATTACK_LIGHT_CHARGED_AIR or attack_mode == ATTACK_SPIN or attack_mode == ATTACK_UPPERCUT) and int(sign(get_wall_normal().x)) == -facing
 	if attack_into_wall:
 		_cancel_attack_for_chain()
 	if is_on_wall() and not is_on_floor() and (_uses_sprint_movement() or attack_into_wall):
@@ -912,12 +920,12 @@ func _physics_process(delta: float) -> void:
 		frontflip_active = false
 		backflip_active = false
 		_stop_sprint()
-		if Input.is_action_pressed("dash") and not _is_attack_active():
+		if _sprint_held() and not _is_attack_active():
 			if wallride_available:
 				_start_wallride()
 			else:
 				_start_running_wall_cling()
-	elif wall_cling_timer > 0.0 and (is_on_floor() or not is_on_wall() or not Input.is_action_pressed("dash")):
+	elif wall_cling_timer > 0.0 and (is_on_floor() or not is_on_wall() or not _sprint_held()):
 		wall_cling_timer = 0.0
 	elif wallride_active and (is_on_floor() or not is_on_wall()):
 		wallride_active = false
@@ -931,10 +939,10 @@ func _physics_process(delta: float) -> void:
 			_land_long_jump(move_input)
 		if backflip_active:
 			_land_backflip(move_input)
-		if Input.is_action_pressed("dash") and dash_timer <= 0.0 and not _is_attack_active() and backflip_chain_timer <= 0.0 and not roar_active and not mantle_active and not combo.blocks_dash():
+		if _sprint_held() and dash_timer <= 0.0 and not _is_attack_active() and backflip_chain_timer <= 0.0 and not roar_active and not mantle_active and not combo.blocks_dash():
 			if not is_sprinting:
 				_start_sprint(_get_sprint_start_direction(move_input))
-		elif not Input.is_action_pressed("dash"):
+		elif not _sprint_held():
 			_stop_sprint()
 		air_jumps_remaining = max_air_jumps
 		air_uppercut_available = true
@@ -1612,7 +1620,7 @@ func _consume_jump_buffer() -> void:
 
 func is_crouching() -> bool:
 	return Input.is_action_pressed("move_down") and is_on_floor() and not dead \
-		and not _uses_sprint_movement() and not Input.is_action_pressed("dash") and not _is_braking() \
+		and not _uses_sprint_movement() and not _sprint_held() and not _is_braking() \
 		and backflip_run_direction == 0 and dash_timer <= 0.0 and not _is_attack_active() \
 		and not _blocks_actions() and hurt_lock_timer <= 0.0 and execution_core == null \
 		and heavy_landing_pose_timer <= 0.0 and jump_squat_timer <= 0.0 \
@@ -2544,7 +2552,7 @@ func _try_start_mantle(move_input: float) -> void:
 	var height := _find_mantle_height(direction, reach)
 	if height < 0.0:
 		return
-	mantle_keep_sprint = (is_sprinting or long_jump_active or wallride_active or wall_cling_timer > 0.0) and Input.is_action_pressed("dash")
+	mantle_keep_sprint = (is_sprinting or long_jump_active or wallride_active or wall_cling_timer > 0.0) and _sprint_held()
 	wallride_active = false
 	_stop_sprint()
 	long_jump_active = false
@@ -2586,7 +2594,7 @@ func _apply_mantle(delta: float) -> void:
 	if t >= 1.0:
 		mantle_active = false
 		velocity = Vector2(mantle_dir * max_speed * 0.6, 40.0)
-		if mantle_keep_sprint and Input.is_action_pressed("dash"):
+		if mantle_keep_sprint and _sprint_held():
 			_start_sprint(mantle_dir)
 			velocity.x = mantle_dir * sprint_speed
 
@@ -2665,7 +2673,7 @@ func _resume_roar_momentum() -> void:
 	# Soltar el rugido a tiempo en el aire manteniendo correr: vuelve a la carrera que se llevaba.
 	if roar_saved_direction == 0 or roar_elapsed > roar_air_momentum_grace or is_on_floor():
 		return
-	if not Input.is_action_pressed("dash"):
+	if not _sprint_held():
 		return
 	_start_sprint(roar_saved_direction)
 	velocity.x = roar_saved_direction * max(roar_saved_speed, sprint_speed)
@@ -2990,7 +2998,7 @@ func _land_backflip(move_input: float) -> void:
 	backflip_direction = 0
 	_stop_sprint()
 	backflip_chain_timer = backflip_chain_window
-	if Input.is_action_pressed("dash") and int(sign(move_input)) == -facing:
+	if _sprint_held() and int(sign(move_input)) == -facing:
 		backflip_run_direction = -facing
 	if jump_buffer_timer > 0.0 and _try_start_backflip_chain(move_input):
 		return
@@ -3019,7 +3027,7 @@ func _try_start_backflip_air_jump(move_input: float) -> bool:
 		backflip_active = false
 		backflip_direction = 0
 		air_jumps_remaining += 1
-		if Input.is_action_pressed("dash"):
+		if _sprint_held():
 			_start_sprint(facing)
 		velocity.x = facing * sprint_speed
 		_perform_frontflip()
@@ -3036,7 +3044,7 @@ func _try_start_backflip_air_jump(move_input: float) -> bool:
 
 func _try_backflip_instant_run(move_input: float) -> void:
 	if backflip_run_direction != 0:
-		if not Input.is_action_pressed("dash") or int(sign(move_input)) != backflip_run_direction or not is_on_floor() or _is_attack_active():
+		if not _sprint_held() or int(sign(move_input)) != backflip_run_direction or not is_on_floor() or _is_attack_active():
 			backflip_run_direction = 0
 		elif backflip_chain_timer <= 0.0:
 			var direction := backflip_run_direction
@@ -3053,7 +3061,7 @@ func _try_backflip_instant_run(move_input: float) -> void:
 	if int(sign(move_input)) != facing:
 		return
 	backflip_chain_timer = 0.0
-	if Input.is_action_pressed("dash"):
+	if _sprint_held():
 		_start_sprint(facing)
 		velocity.x = facing * sprint_speed
 	else:
@@ -3115,6 +3123,9 @@ func _consume_sprint_air_jump() -> void:
 		_update_facing_visual()
 		velocity.x = sprint_direction * sprint_speed
 	_perform_frontflip()
+
+func _sprint_held() -> bool:
+	return Input.is_action_pressed("dash") and (wrath == null or not wrath.held_sprint)
 
 func _start_sprint(direction: int) -> void:
 	if combo != null and combo.blocks_dash():
@@ -3240,7 +3251,7 @@ func _try_combat_action(kind: StringName) -> bool:
 					return false
 				_cancel_attack_for_chain()
 				attack_cooldown_timer = 0.0
-				if Input.is_action_pressed("dash"):
+				if _sprint_held():
 					# Uppercut -> dash attack aéreo solo manteniendo correr.
 					_start_light_charged_air_attack()
 					return true
@@ -3533,6 +3544,9 @@ func _start_wall_spin_attack() -> void:
 	_refresh_attack_hits()
 
 func _cancel_attack_for_chain() -> void:
+	# El enlace es de un solo uso. Durante hitstop el reloj casi no avanza,
+	# pero un rebote no debe volver a habilitar la cancelación gratuita.
+	uppercut_chain_timer = 0.0
 	if combo != null:
 		combo.cancel()
 	light_combo_step = 0
@@ -3572,7 +3586,7 @@ func _end_attack() -> void:
 	elif ending_mode == ATTACK_SPIN and not is_on_floor():
 		# Conserva el lanzamiento y abre el bunnyhop al aterrizar, manteniendo correr.
 		aerial_stall_pose = true
-		if Input.is_action_pressed("dash"):
+		if _sprint_held():
 			long_jump_active = true
 			frontflip_active = true
 			frontflip_elapsed = frontflip_rotation_duration
@@ -4105,7 +4119,7 @@ func _hit_area(area: Area2D) -> void:
 	if attack_mode in [ATTACK_HEAVY, ATTACK_HEAVY_GROUND, ATTACK_UPPERCUT]:
 		var core: Node2D = area.get_node_or_null("RubyCore")
 		if core != null and core.claim(self):
-			_queue_execution(core)
+			_queue_execution(core, core.open_time > 0.0 and not core.dying and not core.final_open)
 			return
 
 	if attack_mode == ATTACK_SLASH and area.has_method("try_block") and area.try_block(global_position):
@@ -4195,7 +4209,7 @@ func _end_dash() -> void:
 	if attack_buffered:
 		attack_buffered = false
 		_end_dash_into_attack.call_deferred()
-	if Input.is_action_pressed("dash") and is_on_floor():
+	if _sprint_held() and is_on_floor():
 		_start_sprint(dash_direction)
 		velocity.x = sprint_direction * sprint_speed
 		if buffered_jump:
@@ -4204,7 +4218,7 @@ func _end_dash() -> void:
 	if not is_on_floor():
 		# En el aire el dash deja a velocidad de carrera; manteniendo correr se sigue corriendo
 		# (y se aterriza corriendo).
-		if Input.is_action_pressed("dash"):
+		if _sprint_held():
 			_start_sprint(dash_direction)
 		velocity.x = dash_direction * sprint_speed
 	else:
@@ -4361,7 +4375,7 @@ func _bounce_out_of_heavy_attack(hit_enemy: bool = false) -> void:
 		# Cadena de rebotes: se cuenta hasta tocar el suelo.
 		bounce_chain += 1
 		Sfx.play("bounce", 0.0, 1.0 + 0.06 * min(bounce_chain - 1, 5))
-	if hit_enemy and not is_sprinting and Input.is_action_pressed("dash"):
+	if hit_enemy and not is_sprinting and _sprint_held():
 		_start_sprint(facing)
 		Stats.add("running_bounces")
 		Ferocity.add("running_bounce", 30.0, "REBOTE EN CARRERA", Ferocity.GOOD_COLOR, "bounce", bounce_chain)
@@ -4560,13 +4574,16 @@ func _respawn_player() -> void:
 
 # ---------- Ejecución del Ruby: bloqueo local breve, sin pausar el resto del combate.
 
-func _queue_execution(core: Node2D) -> void:
+func _queue_execution(core: Node2D, rush := false) -> void:
+	rush_hits = 0 if rush else -1
+	rush_next = 0.0
+	rush_armed = not Input.is_action_pressed("heavy_attack")
 	execution_core = core
 	execution_previous_z = z_index
 	execution_started = false
 	execution_elapsed = 0.0
 	execution_direction = facing
-	execution_keep_sprint = (is_sprinting or long_jump_active or Input.is_action_pressed("dash"))
+	execution_keep_sprint = (is_sprinting or long_jump_active or _sprint_held())
 	execution_bonus = bunnyhop_bonus
 	execution_trajectory = HEAVY_ARC if attack_mode in [ATTACK_UPPERCUT, ATTACK_HEAVY_GROUND] else heavy_trajectory
 	# La colisión puede estar emitiendo area_entered: modificar hitboxes se hace después.
@@ -4596,6 +4613,52 @@ func _begin_execution() -> void:
 	_align_execution_beast()
 	Sfx.play("shine", -3.0, 1.25)
 	execution_started = true
+	if rush_hits >= 0:
+		rush_hint = Label.new()
+		rush_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rush_hint.size = Vector2(208, 42)
+		rush_hint.z_index = 15
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color("160f1af5")
+		plate.set_corner_radius_all(6)
+		plate.content_margin_bottom = 9
+		rush_hint.add_theme_stylebox_override("normal", plate)
+		rush_hint.add_theme_constant_override("outline_size", 6)
+		rush_hint.add_theme_color_override("font_color", Color("ffce73"))
+		add_child(rush_hint)
+		rush_meter = ProgressBar.new()
+		rush_meter.show_percentage = false
+		rush_meter.size = Vector2(116, 7)
+		rush_meter.position = Vector2(46, 30)
+		rush_meter.value = 100
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = Color("ffb948")
+		rush_meter.add_theme_stylebox_override("fill", fill)
+		rush_hint.add_child(rush_meter)
+		_update_rush_hint()
+
+func _update_rush_hint() -> void:
+	rush_hint.global_position = execution_core.global_position - Vector2(104, 104)
+	var key := InputHints.binding("heavy_attack")
+	rush_hint.text = "¡MÁXIMO!" if rush_hits == RUSH_LIMIT else "¡PULSA %s!   ×%d" % [key, rush_hits + 1]
+
+func _rush_tap() -> void:
+	if rush_hits >= RUSH_LIMIT or execution_elapsed < rush_next:
+		return
+	rush_hits += 1
+	rush_next = execution_elapsed + RUSH_INTERVAL
+	_update_rush_hint()
+	var side := 1 if rush_hits % 2 == 0 else -1
+	Fx.impact(get_parent(), execution_core.global_position + Vector2(side * 14, 0), Fx.SILVER, 1.1)
+	Sfx.play("hit_heavy", -2.0, 1.0 + rush_hits * 0.06)
+	_camera_kick(0.13, 0.014)
+
+func _clear_rush() -> void:
+	if is_instance_valid(rush_hint):
+		rush_hint.queue_free()
+	rush_hint = null
+	rush_meter = null
+	rush_hits = -1
 
 func _update_execution(delta: float) -> void:
 	if not is_instance_valid(execution_core) or not execution_core.claimed_by(self):
@@ -4605,8 +4668,16 @@ func _update_execution(delta: float) -> void:
 		return
 	execution_elapsed += delta
 	velocity = Vector2.ZERO
-	var progress := clampf(execution_elapsed / maxf(execution_duration, 0.01), 0.0, 1.0)
-	animated_sprite.rotation = execution_direction * TAU * smoothstep(0.0, 1.0, progress)
+	var duration := RUSH_DURATION if rush_hits >= 0 else execution_duration
+	var progress := clampf(execution_elapsed / maxf(duration, 0.01), 0.0, 1.0)
+	if rush_hits >= 0:
+		rush_meter.value = 100.0 * (1.0 - progress)
+		if not Input.is_action_pressed("heavy_attack"):
+			rush_armed = true
+		elif rush_armed and progress < 1.0 and Input.is_action_just_pressed("heavy_attack"):
+			rush_armed = false
+			_rush_tap()
+	animated_sprite.rotation = execution_direction * TAU * smoothstep(0.0, 1.0, progress) * (2 if rush_hits >= 0 else 1)
 	_align_execution_beast()
 	mane_emitter.follow(animated_sprite, execution_direction, not dead, Ferocity.style_color())
 	Ferocity.update_airtime(delta, false, false)
@@ -4632,8 +4703,8 @@ func register_execution(boss: bool) -> int:
 func _finish_execution() -> void:
 	var core := execution_core
 	var boss: bool = core.boss
-	var final: bool = not boss or core.final_open
-	core.complete(self)
+	var final: bool = core.complete(self, rush_hits)
+	_clear_rush()
 	z_index = execution_previous_z
 	execution_core = null
 	execution_started = false
@@ -4648,7 +4719,7 @@ func _finish_execution() -> void:
 	_camera_kick(0.3, 0.025)
 	facing = execution_direction
 	bunnyhop_bonus = execution_bonus
-	var keep_running := (execution_keep_sprint or Input.is_action_pressed("dash"))
+	var keep_running := (execution_keep_sprint or _sprint_held())
 	running_attack_cooldown_timer = 0.0
 	dash_cooldown_timer = 0.0
 	# Recompensa de movimiento: ejecutar devuelve el salto aéreo y el uppercut para encadenar en el aire.
@@ -4710,6 +4781,7 @@ func _update_execution_air_exit() -> void:
 			execution_air_exit = ExecutionAirExit.NONE
 
 func _cancel_execution() -> void:
+	_clear_rush()
 	execution_air_exit = ExecutionAirExit.NONE
 	if execution_started:
 		z_index = execution_previous_z

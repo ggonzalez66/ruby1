@@ -54,6 +54,9 @@ var recovery_ghost: Sprite2D
 var chain_count := 0
 var current_speed := 0.0
 var aim_time := 0.5
+# No convertir el stick de apuntado ni el gatillo sostenido en una carrera al salir.
+var held_axis := 0.0
+var held_sprint := false
 
 func _ready() -> void:
 	player = get_parent()
@@ -62,6 +65,11 @@ func _ready() -> void:
 	aura.z_index = -6
 	aura.draw.connect(_draw_aura)
 	add_child(aura)
+
+func movement_axis(axis: float) -> float:
+	if signf(axis) != held_axis or Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
+		held_axis = 0.0
+	return axis if held_axis == 0.0 else 0.0
 
 func controls_movement() -> bool:
 	return state in [State.AIM, State.RUSH, State.RECOIL, State.SHATTER, State.RECOVERY]
@@ -78,6 +86,8 @@ func is_ready() -> bool:
 
 func tick(delta: float) -> void:
 	clock += delta
+	if not Input.is_action_pressed("dash") or Input.is_action_just_pressed("dash"):
+		held_sprint = false
 	if player.dead:
 		cancel()
 		return
@@ -144,6 +154,8 @@ func tick(delta: float) -> void:
 					player.velocity = Vector2.ZERO
 					player.move_and_slide()
 					cancel()
+					held_axis = signf(Input.get_axis("move_left", "move_right"))
+					held_sprint = Input.is_action_pressed("dash")
 					return
 		if uses_beast():
 			_pose()
@@ -400,6 +412,8 @@ func _destroy_projectiles() -> void:
 				projectile.queue_free()
 
 func cancel() -> void:
+	held_axis = 0.0
+	held_sprint = false
 	if state == State.RUSH:
 		Sfx.stop_loop("wrath_rush")
 	if state == State.CHARGING:

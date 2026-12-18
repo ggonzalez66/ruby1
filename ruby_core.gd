@@ -260,20 +260,30 @@ func complete_wrath(by: Node, mouth: Vector2) -> bool:
 	position = original_position
 	return executed
 
-func complete(by: Node) -> bool:
+func complete(by: Node, rush_hits := -1) -> bool:
 	if not claimed_by(by):
 		return false
 	var center := global_position
 	z_index = 4
 	locked = false
 	claimant = null
+	if not boss and rush_hits >= 0:
+		var damage := 4 + 2 * rush_hits
+		if enemy.current_health > damage:
+			open_time = 0.0
+			enemy.take_hit(by.global_position, by.facing, damage)
+			Stats.add("ruby_criticals")
+			_impact_feedback(center)
+			_essence(by, center)
+			return false
 	if boss and not final_open:
 		# El crítico puede dejarlo a cero, pero exige OTRO heavy para romper el núcleo.
 		cracks += 1
 		open_time = 0.0
 		posture = POSTURE_MAX
 		parried_attacks.clear()
-		enemy.take_hit(by.global_position, by.facing, maxi(1, ceili(enemy.max_health * 0.22)), false)
+		var percent := 22 + 3 * maxi(0, rush_hits)
+		enemy.take_hit(by.global_position, by.facing, maxi(1, ceili(enemy.max_health * percent / 100.0)), false)
 		if not final_open:
 			enemy._on_reset()
 		Stats.add("ruby_criticals")

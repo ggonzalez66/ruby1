@@ -109,6 +109,8 @@ func _run() -> void:
 	check(wrath.captured.size() == 3 and first.ruby_core.stolen and second.ruby_core.stolen and boss.ruby_core.stolen, "atraviesa normales y jefe con vida y toma sus tres Rubies")
 	check(first.current_health == 100 and boss.current_health == 100 and first.process_mode == Node.PROCESS_MODE_DISABLED, "siguen vivos en stasis hasta romper sus Rubies")
 	player.take_damage(999, player.position)
+	Input.action_press("dash")
+	Input.action_press("move_right")
 	var stopped := player.position
 	player.return_to_checkpoint(50)
 	check(not player.dead and player.current_health == 40 and player.position == stopped, "avance y ejecución son invulnerables, también ante pinchos")
@@ -127,6 +129,25 @@ func _run() -> void:
 	check(player.animated_sprite.animation not in [player.ANIMATION_WRATH_RUSH, player.ANIMATION_WRATH_CHEW] and player.animated_sprite.self_modulate.a == 1.0, "la recuperación devuelve a Viridy normal")
 	check(sound.last_played.has("wrath_launch") and sound.last_played.has("wrath_impact") and sound.last_played.has("wrath_shatter"), "salida, choque y rotura tienen sonidos propios")
 
+	var at_rest := player.position
+	await frames(16)
+	check(not player.is_sprinting and is_zero_approx(player.velocity.x) and absf(player.position.x - at_rest.x) < 0.5, "Wrath termina en reposo incluso manteniendo dirección y carrera")
+	Input.action_release("move_right")
+	Input.action_press("move_left")
+	await frames(4)
+	check(player.velocity.x < 0 and not player.is_sprinting, "un cambio de dirección devuelve el control sin carrera residual")
+	player.attack_mode = player.ATTACK_HEAVY
+	player._bounce_out_of_heavy_attack(true)
+	check(not player.is_sprinting, "un rebote tras Wrath no reutiliza el gatillo sostenido")
+	player._stop_sprint()
+	Input.action_release("dash")
+	await frames(3)
+	Input.action_press("dash")
+	await frames(2)
+	check(player.dash_timer > 0.0 or player.is_sprinting, "volver a pulsar dash funciona")
+	Input.action_release("move_left")
+	Input.action_release("dash")
+	await frames(20)
 	print("== Ocho direcciones, límites y cancelación segura")
 	player.set_physics_process(false)
 	for axis in [Vector2.RIGHT, Vector2(1, -1), Vector2.UP, Vector2(-1, -1), Vector2.LEFT, Vector2(-1, 1), Vector2.DOWN, Vector2(1, 1)]:
