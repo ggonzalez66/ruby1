@@ -97,7 +97,7 @@ func _draw() -> void:
 		for index in range(8):
 			var direction := Vector2.from_angle(TAU * index / 8.0 + 0.2)
 			draw_line(direction * 34.0, direction * 52.0, Color.WHITE, 3.0)
-	var caption := "¡MÁXIMO!" if hits >= limit else "¡MACHACA!  ×%d" % hits
+	var caption := "¡MÁXIMO!" if hits >= limit else "CRITICAL RUSH  ×%d" % hits
 	var caption_width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	draw_string_outline(font, Vector2(-caption_width * 0.5, 66), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, INK)
 	draw_string(font, Vector2(-caption_width * 0.5, 66), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.85, 0.35))

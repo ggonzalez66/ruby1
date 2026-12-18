@@ -6,6 +6,9 @@ extends Area2D
 # refuerzos una vez, como el centinela.
 # Se destruye de un golpe (golpes, lanza o disparos; `hits` impactos): no da rubíes pero sí estilo, y una cámara
 # rota ya no ve, así que romperlas ayuda a mantener el sigilo. Romperla no alerta a los guardias.
+# turret = true: variante torreta. No da la alarma: cuando ve a Viridy la apunta con un láser y le dispara
+# balas de pistola (projectile.gd estilo "bullet", más lentas que las del fusilero para poder esquivarlas o
+# devolverlas con el rugido). Aguanta dos golpes.
 
 @export var aim_angle := 90.0
 @export var sweep := 35.0
@@ -15,8 +18,14 @@ extends Area2D
 @export var reinforcements := 4
 @export var alert_duration := 8.0
 @export var hits := 1
+@export var turret := false
+@export var fire_interval := 0.75
+@export var bullet_speed := 1150.0
+@export var bullet_damage := 7
 
 const HOUND_SCRIPT := preload("res://hound.gd")
+const PROJECTILE_SCRIPT := preload("res://projectile.gd")
+const TURRET_WINDUP := 0.45
 const CHASER_SCRIPT := preload("res://chaser_dummy.gd")
 const BODY := Color(0.28, 0.3, 0.34)
 const BODY_LIGHT := Color(0.5, 0.53, 0.58)
@@ -38,12 +47,20 @@ var hits_left := 0
 var destroyed := false
 var flash_left := 0.0
 var spark_left := 0.0
+var fire_left := 0.0
 
 func _ready() -> void:
-	add_to_group(&"security_cameras")
+	# Las torretas no cuentan como cámaras (no dan la alarma ni entran en las variantes de cámaras).
+	if not turret:
+		add_to_group(&"security_cameras")
 	z_index = 4
 	angle = deg_to_rad(aim_angle)
 	time = randf() * period
+	if turret:
+		hits = maxi(hits, 2)
+		view_range = maxf(view_range, 640.0)
+		cone_half = maxf(cone_half, 22.0)
+		add_to_group(&"turrets")
 	hits_left = hits
 	# Hurtbox en la capa de los enemigos: la encuentran los golpes, la lanza y las balas.
 	collision_layer = 8
@@ -99,6 +116,10 @@ func _physics_process(delta: float) -> void:
 		stealth = get_tree().get_first_node_in_group(&"stealth_director")
 	player = get_tree().get_first_node_in_group(&"player") as Node2D
 	var was_spotting := spotting
+	if turret:
+		_turret_tick(delta, was_spotting)
+		queue_redraw()
+		return
 	spotting = stealth != null and stealth.running and _sees_player()
 	if spotting:
 		lock_left = LOCK_TIME
@@ -116,11 +137,42 @@ func _physics_process(delta: float) -> void:
 			angle = lerp_angle(angle, sweep_angle, minf(TRACK_SPEED * delta, 1.0))
 	queue_redraw()
 
+func _turret_tick(delta: float, was_spotting: bool) -> void:
+	spotting = _sees_player()
+	if spotting:
+		lock_left = LOCK_TIME
+		if not was_spotting:
+			Sfx.play("enemy_charge", -2.0, 1.6)
+			fire_left = TURRET_WINDUP
+		angle = lerp_angle(angle, (_target_point() - global_position).angle(), minf(TRACK_SPEED * 2.5 * delta, 1.0))
+		fire_left -= delta
+		if fire_left <= 0.0:
+			fire_left = fire_interval
+			_fire()
+	else:
+		lock_left = maxf(lock_left - delta, 0.0)
+		if lock_left <= 0.0:
+			var sweep_angle := deg_to_rad(aim_angle + sweep * sin(time * TAU / period))
+			angle = lerp_angle(angle, sweep_angle, minf(TRACK_SPEED * delta, 1.0))
+
+func _fire() -> void:
+	var direction := Vector2.from_angle(angle)
+	var shot: Area2D = PROJECTILE_SCRIPT.new()
+	shot.style = "bullet"
+	shot.life = 1.6
+	shot.velocity = direction * bullet_speed
+	shot.damage = bullet_damage
+	shot.shooter = self
+	get_parent().add_child(shot)
+	shot.global_position = global_position + direction * 30.0
+	Sfx.play("pistol_shot", -3.0, 1.2)
+	Fx.muzzle(get_parent(), global_position + direction * 30.0, direction.angle(), Color(1.0, 0.7, 0.35), 0.7)
+
 func _target_point() -> Vector2:
 	return player.global_position + Vector2(0, -40)
 
 func _sees_player() -> bool:
-	if player == null or player.dead or stealth.player_cloaked():
+	if player == null or player.dead or (stealth != null and stealth.player_cloaked()):
 		return false
 	var space := get_world_2d().direct_space_state
 	for offset in [Vector2(0, -40), Vector2(0, -8), Vector2(0, -80)]:
@@ -161,8 +213,14 @@ func _draw() -> void:
 	for index in range(9):
 		var a := angle - deg_to_rad(cone_half) + deg_to_rad(cone_half * 2.0) * index / 8.0
 		cone.append(Vector2.from_angle(a) * view_range)
-	var active: bool = not destroyed and stealth != null and is_instance_valid(stealth) and stealth.running
-	if active:
+	var active: bool = not destroyed and (turret or (stealth != null and is_instance_valid(stealth) and stealth.running))
+	if active and turret:
+		if spotting:
+			# Mira láser hacia Viridy.
+			draw_line(direction * 30.0, direction * view_range, Color(1.0, 0.15, 0.1, 0.55), 2.0)
+		else:
+			draw_colored_polygon(cone, Color(1.0, 0.4, 0.2, 0.07))
+	elif active:
 		draw_colored_polygon(cone, CONE_SPOT if spotting else CONE_IDLE)
 	# Soporte hacia la pared o el techo (el lado opuesto al que mira por defecto).
 	var mount := -Vector2.from_angle(deg_to_rad(aim_angle)) * 26.0
@@ -173,6 +231,11 @@ func _draw() -> void:
 	draw_colored_polygon(body, Color(1.0, 0.8, 0.75) if flash_left > 0.0 else (BODY.darkened(0.35) if destroyed else BODY))
 	draw_line(-direction * 14.0 + side * 10.0, direction * 18.0 + side * 8.0, BODY_LIGHT, 2.0)
 	draw_circle(direction * 20.0, 6.0, Color(0.08, 0.1, 0.14))
+	if turret:
+		# Cañón doble.
+		for offset in [-4.0, 4.0]:
+			draw_line(direction * 14.0 + side * offset, direction * 34.0 + side * offset, Color(0.15, 0.16, 0.19), 4.0)
+		draw_circle(-direction * 2.0, 9.0, Color(0.55, 0.2, 0.18) if not destroyed else BODY.darkened(0.4))
 	if destroyed:
 		# Lente rota.
 		draw_line(direction * 20.0 + side * 4.0, direction * 20.0 - side * 4.0, Color(0.5, 0.55, 0.6), 1.5)

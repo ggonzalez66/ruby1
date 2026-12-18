@@ -1,15 +1,19 @@
 extends Area2D
 
-# Compuerta rompible de un golpe: tapa la entrada de cada recinto donde puede haber un extractor.
-# Cualquier ataque la revienta, y también entrar a toda carrera (sin frenar el impulso): los paneles de
-# chapa salen volando y la entrada queda libre. Bloquea el paso con un StaticBody2D propio (capa 2).
-# La zona de golpe es algo más ancha que el cuerpo para que la carga la rompa antes del choque.
+# Compuerta rompible de un golpe: tapa la entrada de cada recinto donde puede haber un extractor (y la
+# entrada a cada fábrica). Cualquier ataque la revienta, y también tocarla a cualquier velocidad: los
+# paneles de chapa salen volando y Viridy sigue de largo sin perder impulso. Bloquea el paso con un
+# StaticBody2D propio (capa 2); la zona de contacto es bastante más ancha que el cuerpo, así que Viridy la
+# revienta antes de chocar.
+# locked = true: la escotilla de la azotea de la arena (no cede hasta que el director la abre).
 
 signal broken_open
 
 @export var size := Vector2(40, 200)
-# Velocidad horizontal mínima de Viridy para romperla al embestirla.
-@export var ram_speed := 520.0
+# Sin uso: antes hacía falta embestirla rápido. Se conserva por compatibilidad con escenas antiguas.
+@export var ram_speed := 0.0
+@export var locked := false
+const TOUCH_MARGIN := 70.0
 
 const PLATE := Color(0.46, 0.48, 0.52)
 const PLATE_DARK := Color(0.24, 0.25, 0.28)
@@ -34,7 +38,7 @@ func _ready() -> void:
 	impact_offset = Vector2(0, -size.y * 0.5)
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	rect.size = Vector2(size.x + 90.0, size.y)
+	rect.size = Vector2(size.x + TOUCH_MARGIN * 2.0, size.y + TOUCH_MARGIN)
 	shape.shape = rect
 	shape.position = Vector2(0, -size.y * 0.5)
 	add_child(shape)
@@ -52,25 +56,43 @@ func _ready() -> void:
 func take_hit(source_position: Vector2, direction: int = 1, _damage: int = 1, _play_sound: bool = true) -> void:
 	if broken:
 		return
+	if locked:
+		Sfx.play("block", -4.0, 0.7)
+		Fx.impact(get_parent(), global_position + impact_offset, Fx.SILVER, 0.8)
+		return
 	var side := direction if direction != 0 else (1 if global_position.x >= source_position.x else -1)
 	smash(side)
 
+var _player_speed := Vector2.ZERO
+
 func _physics_process(_delta: float) -> void:
-	if broken:
+	if broken or locked:
 		return
 	for body in get_overlapping_bodies():
 		if body.is_in_group(&"player") and not body.get("dead"):
-			var vx: float = body.velocity.x
 			var toward := signf(global_position.x - body.global_position.x)
-			if absf(vx) >= ram_speed and signf(vx) == toward:
-				smash(int(toward))
-				return
+			var side := int(signf(body.velocity.x)) if absf(body.velocity.x) > 1.0 else int(toward)
+			smash(side if side != 0 else 1)
+			# Sigue de largo: si el choque llegó a frenarlo este frame, recupera el impulso que traía.
+			if absf(body.velocity.x) < absf(_player_speed.x):
+				body.velocity.x = _player_speed.x
+			return
+	var player := get_tree().get_first_node_in_group(&"player")
+	if player != null and player.get("velocity") != null:
+		_player_speed = player.velocity
+
+func unlock(open_now := true) -> void:
+	locked = false
+	if open_now:
+		smash(1)
 
 func smash(direction: int) -> void:
 	if broken:
 		return
 	broken = true
-	blocker.queue_free()
+	if is_instance_valid(blocker):
+		blocker.process_mode = Node.PROCESS_MODE_DISABLED
+		blocker.queue_free()
 	blocker = null
 	set_deferred("monitorable", false)
 	set_deferred("monitoring", false)

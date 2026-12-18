@@ -5,7 +5,8 @@ extends "res://gauntlet_director.gd"
 # guardianes y menú de mejoras. Cada enfrentamiento tiene tres fases, una escena cada una:
 #   1. OUTDOOR · afueras de la fábrica: al destruir los extractores de rubí activos se abre la puerta.
 #   2. INDOOR · dentro, varios pisos: igual, la puerta del guardián se abre al destruir los extractores.
-#   3. BOSS · la sala del guardián: al vencerlo, una mejora gratis y el portal de vuelta al mapa.
+#   3. BOSS · la sala del guardián: al vencerlo se abre la escotilla de la azotea (RoofHatch) y se activa la
+#      antena concentradora (rooftop_antenna.gd); al ejecutarla termina la etapa: mejora gratis y al mapa.
 # Speedrun: en las fases 1 y 2 no hace falta matar a nadie. Los extractores (extractor.gd) están en
 # recintos con compuerta rompible (breakable_gate.gd); la semilla de la run elige qué puestos están activos
 # y cuántos (más con la profundidad), así que hay que buscarlos.
@@ -20,6 +21,7 @@ extends "res://gauntlet_director.gd"
 enum Stage { OUTDOOR, INDOOR, BOSS, TOWER }
 
 const SUN_SCRIPT := preload("res://ruby_crystal.gd")
+const POINTER_SCRIPT := preload("res://objective_pointer.gd")
 const SPIDER_SCRIPT := preload("res://spider_boss.gd")
 const SPIDER_DELAY := 2.6
 const CAMERA_SKIP_CHANCE := 0.35
@@ -45,6 +47,11 @@ var standalone := false
 # La Torre: tras el trío llega la araña; el sol aparece al vencerla.
 var spider: Node2D
 var spider_called := false
+# Azotea de la sala del guardián.
+var antenna: Node2D
+var roof_open := false
+var stage_finished := false
+var pointer: CanvasLayer
 
 func _ready() -> void:
 	add_to_group(&"gauntlet_director")
@@ -75,6 +82,11 @@ func _ready() -> void:
 	exit_door = get_node_or_null(exit_path)
 	if exit_door != null:
 		exit_door.entered.connect(_on_exit_entered)
+	if stage == Stage.BOSS:
+		antenna = get_parent().get_node_or_null("RooftopAntenna")
+	pointer = POINTER_SCRIPT.new()
+	pointer.visible = false
+	add_child(pointer)
 	_start.call_deferred()
 
 func _vary_layout() -> void:
@@ -244,6 +256,7 @@ func _on_area_cleared() -> void:
 	stealth.stand_down()
 	if exit_door != null:
 		exit_door.open()
+		pointer.point_at(exit_door, "SALIDA" if stage == Stage.OUTDOOR else "GUARDIÁN")
 	_show_banner("¡LA PUERTA SE ABRE!" if stage == Stage.OUTDOOR else "¡EL GUARDIÁN TE ESPERA!", Color(0.6, 1.0, 0.6))
 
 func _on_exit_entered() -> void:
@@ -270,16 +283,48 @@ func on_bosses_defeated() -> void:
 		_show_banner("¡EL SOL TE LLAMA!", Color(1.0, 0.85, 0.4))
 		_spawn_sun()
 		return
+	if stage == Stage.BOSS and is_instance_valid(antenna) and not roof_open:
+		_open_roof()
+		return
 	# Solo los guardianes dan una mejora gratis; el resto de rubíes se guarda para el zorro.
 	phase = Phase.REWARD
 	phase_timer = reward_delay
 	_show_banner("¡GUARDIÁN VENCIDO!", Color(0.6, 1.0, 0.6))
+
+# El guardián cayó: la escotilla del techo revienta y la antena de la azotea queda expuesta.
+func _open_roof() -> void:
+	roof_open = true
+	phase = Phase.PORTALS
+	var hatch := get_parent().get_node_or_null("RoofHatch")
+	if hatch != null and hatch.has_method("unlock"):
+		hatch.unlock(true)
+	antenna.set_active(true)
+	antenna.destroyed.connect(_on_antenna_destroyed)
+	pointer.point_at(antenna, "ANTENA", Vector2(0, -420))
+	Sfx.play("boss_alert", 0.0, 1.2)
+	_show_banner("¡GUARDIÁN VENCIDO!  SUBE A LA AZOTEA", Color(0.6, 1.0, 0.6))
+	get_tree().create_timer(2.0, false).timeout.connect(func():
+		if not stage_finished and is_instance_valid(banner):
+			_show_banner("DESTRUYE LA ANTENA DE RUBÍES", Color(1.0, 0.5, 0.55)))
+
+func _on_antenna_destroyed(_slot: Node) -> void:
+	if stage_finished:
+		return
+	stage_finished = true
+	pointer.clear()
+	phase = Phase.REWARD
+	phase_timer = reward_delay
+	_show_banner("¡ETAPA SUPERADA!", Color(0.6, 1.0, 0.6))
 
 func _on_upgrades_closed() -> void:
 	_sync_allies()
 	var player := get_tree().get_first_node_in_group(&"player")
 	if player:
 		player.sync_ranged_weapon()
+	if stage_finished:
+		# La antena era el final de la etapa: directo al mapa.
+		_back_to_map()
+		return
 	_spawn_portal(right_portal_x, "AL MAPA", Color(0.4, 0.8, 1.0), _back_to_map)
 
 func _back_to_map() -> void:
@@ -352,7 +397,10 @@ func _update_counter() -> void:
 			if spawn_grace_left > 0.0:
 				text += "  ·  PREPARACIÓN: %.1f s" % spawn_grace_left
 		Phase.PORTALS, Phase.REWARD:
-			text += "  ·  ¡SUPERADO!" if stage in [Stage.BOSS, Stage.TOWER] else "  ·  ¡PUERTA ABIERTA!"
+			if roof_open and not stage_finished:
+				text += "  ·  AZOTEA ABIERTA: DESTRUYE LA ANTENA"
+			else:
+				text += "  ·  ¡SUPERADO!" if stage in [Stage.BOSS, Stage.TOWER] else "  ·  ¡PUERTA ABIERTA!"
 		Phase.DONE:
 			text += "  ·  FIN"
 	counter_label.text = text

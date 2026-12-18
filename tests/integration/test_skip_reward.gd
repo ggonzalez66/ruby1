@@ -12,6 +12,8 @@ func run() -> void:
 	await physics_frame
 	var director = current_scene.get_node("RunDirector")
 	director.phase = director.Phase.BOSS
+	# Sin azotea: prueba el camino clásico (mejora y portal); la antena se prueba en test_run_map.
+	director.antenna = null
 	director.on_bosses_defeated()
 	var menu = director.upgrade_menu
 	for tick in range(200):

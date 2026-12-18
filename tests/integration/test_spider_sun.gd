@@ -369,7 +369,7 @@ func wrath_chain() -> void:
 			paused = true
 	Input.action_release("attack")
 	check(not paused and wrath.chain_count == 0, "con el ligero apretado atraviesa sin detenerse")
-	for _i in range(120):
+	for _i in range(300):
 		await frames(1)
 		if wrath.state == wrath.State.IDLE:
 			break

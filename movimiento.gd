@@ -10,7 +10,8 @@ extends CharacterBody2D
 @export var uppercut_flip_duration := 0.24
 
 # Machacado del crítico: cada pulsación válida daña al instante (ruby_core.rush_strike); sin golpe acumulado al final.
-const RUSH_DURATION := 1.0
+# Critical rush: ventana del machacado (sobra tiempo para llegar al tope de pulsaciones).
+const RUSH_DURATION := 1.8
 const RUSH_INTERVAL := 0.07
 const RUSH_LIMIT := 8
 const MASH_PROMPT := preload("res://mash_prompt.gd")
@@ -1668,7 +1669,8 @@ func _consume_jump_buffer() -> void:
 		velocity.y = max(velocity.y + jump_velocity * 0.35, jump_velocity * 1.9)
 		jump_cut_available = false
 	else:
-		velocity.y = jump_velocity
+		# Misma altura que el full hop desde el suelo (impulso ×scale con gravedad ×scale ⇒ altura ×scale).
+		velocity.y = jump_velocity * sqrt(full_hop_scale)
 		jump_cut_available = true
 	ground_hop_rising = false
 	animated_sprite.play(ANIMATION_JUMP)
@@ -4248,6 +4250,15 @@ func _hit_area(area: Area2D) -> void:
 		return
 
 	attack_targets_hit.append(area)
+	# Compuertas rompibles: cualquier golpe las revienta sin rebote ni frenazo.
+	if area.is_in_group(&"breakable_gates"):
+		area.take_hit(global_position, facing, 1)
+		return
+	# Sierras de la fábrica: el heavy aéreo rebota en ellas y las devuelve.
+	if area.has_method("deflect_by_attack"):
+		if area.deflect_by_attack(self, attack_mode == ATTACK_HEAVY) and attack_mode == ATTACK_HEAVY:
+			_bounce_after_hit.call_deferred()
+		return
 	if attack_mode in [ATTACK_HEAVY, ATTACK_HEAVY_GROUND, ATTACK_UPPERCUT]:
 		var core: Node2D = area.get_node_or_null("RubyCore")
 		if core != null and core.claim(self):

@@ -35,7 +35,7 @@ func player() -> CharacterBody2D:
 func destroy_extractors(director: Node) -> void:
 	for slot in director.extractors:
 		if is_instance_valid(slot):
-			slot.take_hit(Vector2.ZERO, 1, 999)
+			slot.force_break()
 	await frames(4)
 
 func kill_wave(director: Node) -> void:
@@ -177,6 +177,21 @@ func _run() -> void:
 	var rubies_before: int = upgrades.rubies
 	await kill_bosses(director)
 	check(director.spawner.bosses.size() == 1, "un guardián")
+	for _i in range(240):
+		await frames(1)
+		if director.roof_open:
+			break
+	await frames(5)
+	var hatch: Node = current_scene.get_node("RoofHatch")
+	var antenna: Node = current_scene.get_node("RooftopAntenna")
+	check(director.roof_open and hatch.broken and antenna.is_active(), "al vencerlo se abre la azotea con la antena")
+	check(not director.upgrade_menu.is_open(), "la mejora espera a la antena")
+	check(director.pointer.visible and director.pointer.target == antenna, "el indicador apunta a la antena")
+	antenna.take_hit(Vector2.ZERO, 1, 999)
+	check(antenna.exposed and antenna.is_active(), "con la bola vacía la antena queda expuesta para ejecutarla")
+	var core: Node = antenna.get_node("RubyCore")
+	check(core.claim(player()), "un ataque fuerte la reclama como a un enemigo")
+	core.complete(player())
 	await frames(200)
 	check(director.upgrade_menu.is_open() and director.upgrade_menu.stage == director.upgrade_menu.Stage.FREE, "al vencerlo, la mejora gratis")
 	var owned_before: int = upgrades.owned.size() + upgrades.element_slots.size()
@@ -186,9 +201,7 @@ func _run() -> void:
 	await frames(3)
 	check(not director.upgrade_menu.is_open(), "tras la mejora gratis no hay tienda (los rubíes se guardan para el zorro)")
 	check(upgrades.rubies >= rubies_before, "no se gastan rubíes (%d)" % upgrades.rubies)
-	check(director.portals.size() == 1 and director.portals[0].label_text == "AL MAPA", "un portal de vuelta al mapa")
-	director.portals[0].entered.emit()
-	check(await wait_scene("res://run_map.tscn"), "el portal vuelve al mapa")
+	check(await wait_scene("res://run_map.tscn"), "destruir la antena termina la etapa: vuelta al mapa")
 	check(state.fights_cleared == 1 and state.depth() == 2, "un enfrentamiento superado")
 	map = current_scene
 	check(not map.moves.is_empty() and map.moves.all(func(c): return c.y >= 1 and not state.visited.has(c)), "nuevos caminos sin repetir hexágonos")
