@@ -60,7 +60,13 @@ var sparkle: Polygon2D
 var glint_wait := 1.2
 var glint_time := -1.0
 
+static var pilot_opened := false
+
 func _ready() -> void:
+	if not pilot_opened and "--red-return-pilot" in OS.get_cmdline_user_args():
+		pilot_opened = true
+		get_tree().change_scene_to_file.call_deferred(RunState.RED_RETURN_SCENE)
+		return
 	RunSession._clear_run()
 	# Volver al menú termina la run en curso.
 	if RunState.active:
