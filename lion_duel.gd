@@ -29,6 +29,7 @@ func _start() -> void:
 		lion.boss_defeated.connect(_on_lion_defeated)
 	if player != null:
 		player.died.connect(_on_player_died)
+	RunState.duel_attempts = attempts
 	var race: Dictionary = RunState.sun_race
 	if race.is_empty():
 		_show_banner("EL LEÓN BLANCO", Color(0.9, 0.95, 1.0))
@@ -43,6 +44,7 @@ func _on_player_died() -> void:
 	get_tree().create_timer(RESPAWN_DELAY, false).timeout.connect(func():
 		if is_instance_valid(player) and player.dead:
 			attempts += 1
+			RunState.duel_attempts = attempts
 			# _respawn_player reinicia también a los guardianes (grupo training_dummies).
 			player._respawn_player()
 			_show_banner("OTRA VEZ  ·  INTENTO %d" % attempts, Color(1.0, 0.7, 0.5)))

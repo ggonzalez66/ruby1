@@ -4,6 +4,7 @@ extends Node2D
 # Con hub_mode (mother_tree.tscn) es el Árbol Madre, el hub de la run: saliendo por la derecha empieza una
 # run nueva y aparece el mapa de hexágonos (RunState).
 const PLAYER := preload("res://playerr.tscn")
+const ENDING := preload("res://mother_tree_ending.gd")
 const TERRAIN := preload("res://sanctuary_ground.gd")
 const VISUALS := preload("res://sanctuary_visuals.gd")
 const WATER := preload("res://water_zone.gd")
@@ -75,6 +76,11 @@ func _ready() -> void:
 		# Volver al hub siempre deja atrás la run anterior.
 		if RunState.active:
 			RunState.abort_run()
+		if not RunState.ending.is_empty():
+			var ending: Node = ENDING.new()
+			ending.name = "EndingCinematic"
+			ending.summary = RunState.ending
+			add_child(ending)
 		run_exit = RUN_EXIT.new()
 		run_exit.name = "RunExit"
 		run_exit.position = Vector2(HUB_EXIT_X, -80)

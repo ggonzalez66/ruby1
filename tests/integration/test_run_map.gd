@@ -323,10 +323,18 @@ func _run() -> void:
 	check(await wait_scene(state.RED_RETURN_SCENE, 900), "fundirse con el Ruby1 lleva a la vuelta del León Rojo")
 	await frames(10)
 	current_scene._on_exit(player())
-	await frames(60)
-	demo = get_first_node_in_group(&"demo_complete")
-	check(demo.root_control.visible and demo.title_label.text == "¡RUN COMPLETADA!", "fundirse con el Ruby termina la run (%s)" % demo.title_label.text)
-	check(not state.active, "la run queda cerrada")
+	check(await wait_scene(state.HUB_SCENE, 600), "salir de la vuelta lleva al Árbol Madre")
+	await frames(10)
+	var ending: Node = get_first_node_in_group(&"ending_cinematic")
+	check(ending != null and not state.active, "con la cinemática del Ruby1 y la run cerrada")
+	for _i in range(600):
+		await frames(1)
+		if ending.revealed:
+			break
+	check(ending.revealed and ending.panel.visible and "Enfrentamientos" in ending.panel.get_node("Box/Body").text, "el Ruby encaja en el árbol y sale el resumen")
+	ending.finish()
+	await frames(5)
+	check(player().is_physics_processing() and state.ending.is_empty(), "y Viridy vuelve a moverse en el Árbol Madre")
 	paused = false
 
 	print("RESULTADO: %d/%d" % [checks - fails, checks])

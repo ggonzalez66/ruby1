@@ -72,6 +72,10 @@ var current := Vector2i(3, 0)
 var fights_cleared := 0
 # Resultado de la carrera al Ruby contra el León Blanco (sun_race.gd): tiempo, si ganaste y la vida.
 var sun_race: Dictionary = {}
+# Resumen de la run completada para la cinemática del Árbol Madre (mother_tree_ending.gd).
+var ending: Dictionary = {}
+# Intentos del duelo contra el León Blanco (lion_duel.gd).
+var duel_attempts := 0
 # Vida guardada entre escenas (-1 = llena).
 var health := -1
 var max_health := 100
@@ -108,6 +112,8 @@ func start_run(seed_value: int = -1) -> void:
 	finished = false
 	fights_cleared = 0
 	sun_race = {}
+	ending = {}
+	duel_attempts = 0
 	layout_decks.clear()
 	health = -1
 	map_seed = seed_value if seed_value >= 0 else randi()
@@ -281,6 +287,15 @@ func go_to_red_return() -> void:
 		return
 	fade_rect.color = Color(1.0, 0.84, 0.81, 1.0)
 	change_scene(RED_RETURN_SCENE, false)
+
+func go_to_ending(extra: Dictionary = {}) -> void:
+	# Al salir de la vuelta del León Rojo: se guarda el resumen, se cierra la run y, en el Árbol Madre,
+	# la cinemática de devolver el Ruby1 (mother_tree_ending.gd, la crea sanctuary.gd).
+	ending = {"fights": fights_cleared, "sun_race": sun_race.duplicate(), "duel_attempts": duel_attempts}
+	ending.merge(extra)
+	abort_run()
+	fade_rect.color = Color(0.85, 1.0, 0.9, 1.0)
+	change_scene(HUB_SCENE, false)
 
 func finish_victory(screen: Node) -> void:
 	# Al fundirse con el Ruby: pantalla de run completada y fin de la run.

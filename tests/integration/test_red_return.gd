@@ -44,12 +44,21 @@ func _run() -> void:
 	check(p.global_position.y < -300.0, "la línea rápida pasa por arriba de los hazards")
 	p.global_position = Vector2(105, -2)
 	p.velocity = Vector2.ZERO
+	var rifleman_alive: bool = room.get_node("Rifleman").current_health > 0
+	var result_time := -1.0
 	for i in range(8):
 		await physics_frame
-	check(room.finished and not state.active and room.get_node("Rifleman").current_health > 0, "la salida termina el piloto con el fusilero vivo")
-	var result_time: float = room.elapsed
-	await process_frame
-	check(room.elapsed == result_time, "resultados no añaden tiempo")
+		if is_instance_valid(room) and room.finished and result_time < 0.0:
+			result_time = room.elapsed
+	check(result_time >= 0.0 and not state.active and rifleman_alive, "la salida termina la vuelta con el fusilero vivo")
+	# En la run, salir lleva a la cinemática del Árbol Madre con el tiempo de la vuelta (que ya no corre).
+	for i in range(120):
+		await process_frame
+		if current_scene != null and current_scene.scene_file_path == state.HUB_SCENE:
+			break
+	var ending: Node = get_first_node_in_group(&"ending_cinematic")
+	check(ending != null and is_equal_approx(float(ending.summary.get("return_time", -1.0)), result_time), "el Árbol Madre recibe el tiempo de la vuelta (%.2f s)" % result_time)
+	ending.finish()
 	paused = false
 	change_scene_to_file("res://main_menu.tscn")
 	await scene_changed

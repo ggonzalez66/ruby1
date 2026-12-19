@@ -56,11 +56,12 @@ func _on_exit(body: Node2D) -> void:
 	status.hide()
 	var screen: Node = $DemoComplete
 	if RunState.active:
-		RunState.finish_victory(screen)
-	else:
-		screen.title_text = "¡VUELTA COMPLETADA!"
-		screen.title_label.text = screen.title_text
-		screen.show_custom_buttons([["Volver al Árbol Madre", RunState.return_to_hub], ["Menú principal", RunState.go_to_main_menu]])
+		# Fin del juego: la cinemática de devolver el Ruby1 al Árbol Madre (con el tiempo de la vuelta).
+		RunState.go_to_ending({"return_time": elapsed, "shortcut": used_shortcut})
+		return
+	screen.title_text = "¡VUELTA COMPLETADA!"
+	screen.title_label.text = screen.title_text
+	screen.show_custom_buttons([["Volver al Árbol Madre", RunState.return_to_hub], ["Menú principal", RunState.go_to_main_menu]])
 	screen.message_text += "\nRegreso al Árbol Madre: %.2f s%s" % [elapsed, " · Atajo de mantenimiento" if used_shortcut else ""]
 	screen.show_results()
 
