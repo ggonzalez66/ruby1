@@ -36,11 +36,16 @@ const STAGE_NAMES := ["FÁBRICA · AFUERAS", "FÁBRICA · DENTRO", "FÁBRICA · 
 @export var spawns_path: NodePath
 @export var exit_path: NodePath
 @export var sun_position := Vector2(3900, 0)
+# Afueras trenzadas (factory_braid_*.tscn): "high"/"low" hace que esa ruta convenga en todos los tramos
+# menos uno (pilotos); vacío = la semilla de la run decide tramo a tramo.
+@export var braid_bias := ""
 
 var cleared := false
 var exit_door: Node
 # Extractores activos de esta etapa (vacío en jefes y en salas sin puestos: entonces vale limpiar enemigos).
 var extractors: Array = []
+# Tramo → ruta que conviene ("high"/"low") en las afueras trenzadas.
+var braid_favored: Dictionary = {}
 var extractors_total := 0
 var sun: Node2D
 var standalone := false
@@ -65,6 +70,7 @@ func _ready() -> void:
 	_build_banner()
 	if layout_variants:
 		_vary_layout()
+	_resolve_braid()
 	_setup_extractors()
 	stealth = STEALTH_SCRIPT.new()
 	add_child(stealth)
@@ -103,6 +109,47 @@ static func extractors_for_depth(depth_value: int, slots: int) -> int:
 	# Siempre queda al menos un puesto vacío: hay que buscar.
 	return clampi(wanted, 1, maxi(slots - 1, 1))
 
+func _stage_rng(salt: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	if RunState.active:
+		rng.seed = hash([RunState.map_seed, RunState.current, int(stage), RunState.fights_cleared, salt])
+	elif layout_variants:
+		rng.randomize()
+	else:
+		rng.seed = 7 + salt
+	return rng
+
+# Decide qué ruta conviene en cada tramo y quita los elementos de la otra variante.
+func _resolve_braid() -> void:
+	var tagged: Array = get_parent().get_children().filter(func(node): return node.has_meta(&"braid_when"))
+	if tagged.is_empty():
+		return
+	var segments: Array = []
+	for node in tagged:
+		var seg := int(node.get_meta(&"braid_segment"))
+		if not seg in segments:
+			segments.append(seg)
+	segments.sort()
+	var rng := _stage_rng(31)
+	var odd_one := rng.randi_range(0, segments.size() - 1)
+	for index in range(segments.size()):
+		var favored := "high" if rng.randf() < 0.5 else "low"
+		if braid_bias in ["high", "low"]:
+			favored = braid_bias
+			if index == odd_one:
+				favored = "low" if braid_bias == "high" else "high"
+		braid_favored[segments[index]] = favored
+	for node in tagged:
+		if String(node.get_meta(&"braid_when")) != braid_favored[int(node.get_meta(&"braid_segment"))]:
+			for group in node.get_groups():
+				node.remove_from_group(group)
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+			node.visible = false
+			node.queue_free()
+
+func braid_route_favored(segment: int) -> String:
+	return braid_favored.get(segment, "")
+
 func _setup_extractors() -> void:
 	var slots: Array = get_parent().get_children().filter(func(node): return node.is_in_group(&"extractors"))
 	if slots.is_empty() or stage in [Stage.BOSS, Stage.TOWER]:
@@ -121,9 +168,16 @@ func _setup_extractors() -> void:
 		order[index] = order[other]
 		order[other] = held
 	var count := extractors_for_depth(round_number, slots.size())
+	if standalone and braid_bias != "":
+		# Piloto de afueras trenzadas: tres extractores, para que se note qué ruta conviene.
+		count = mini(3, slots.size() - 1)
+	if not braid_favored.is_empty():
+		# Afueras trenzadas: los extractores salen primero en la ruta que conviene de cada tramo.
+		var favored_slots: Array = order.filter(func(slot): return braid_favored.get(int(slot.get_meta(&"braid_segment", -1)), "") == String(slot.get_meta(&"braid_route", "")))
+		order = favored_slots + order.filter(func(slot): return not slot in favored_slots)
 	var chosen: Array = order.slice(0, count)
 	# Con dos o más, al menos uno está en una ruta arriesgada (hazards): la ruta segura nunca basta sola.
-	if count >= 2 and not chosen.any(func(slot): return slot.get_meta(&"route", "") == "risk"):
+	if braid_favored.is_empty() and count >= 2 and not chosen.any(func(slot): return slot.get_meta(&"route", "") == "risk"):
 		for slot in order.slice(count):
 			if slot.get_meta(&"route", "") == "risk":
 				chosen[chosen.size() - 1] = slot

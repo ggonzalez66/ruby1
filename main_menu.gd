@@ -73,6 +73,12 @@ func _ready() -> void:
 		RunState.start_run()
 		RunState.go_to_parkour.call_deferred()
 		return
+	# Atajo de prueba: las afueras trenzadas (--braid-pilot-a favorece la ruta alta, --braid-pilot-b la baja).
+	for variant in ["a", "b"]:
+		if not pilot_opened and "--braid-pilot-" + variant in OS.get_cmdline_user_args():
+			pilot_opened = true
+			get_tree().change_scene_to_file.call_deferred("res://factory_braid_%s.tscn" % variant)
+			return
 	RunSession._clear_run()
 	# Volver al menú termina la run en curso.
 	if RunState.active:
