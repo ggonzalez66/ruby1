@@ -505,6 +505,12 @@ var ground_heavy_cooldown_timer := 0.0
 var dash_timer := 0.0
 # Respiradero de vapor: ventana breve tras el chorro en la que los movimientos pegados al suelo no anulan la subida.
 var vent_lift_timer := 0.0
+# Jump pad de vapor: sale disparada más rápido y con algo más de gravedad mientras sube, así el lanzamiento
+# es seco y alto (≈1.5× la altura del impulso base, en menos tiempo) en vez de una subida lenta y flotante.
+const VENT_LAUNCH_SCALE := 1.6
+const VENT_RISE_GRAVITY := 1.7
+var vent_rising := false
+var vent_rise_last_vy := 0.0
 var dash_cooldown_timer := 0.0
 var dash_direction := 1
 var is_sprinting := false
@@ -1594,8 +1600,14 @@ func _apply_gravity(delta: float) -> void:
 		return
 
 	var gravity_scale: float = fall_gravity_multiplier if velocity.y > 0.0 else 1.0
+	if vent_rising:
+		# Termina al empezar a caer o si otro impulso (salto, walljump, ataque) cambió la subida.
+		if velocity.y >= 0.0 or velocity.y < vent_rise_last_vy - 5.0 or (is_on_floor() and vent_lift_timer <= 0.0):
+			vent_rising = false
 	if attack_mode == ATTACK_HEAVY:
 		gravity_scale = heavy_attack_fall_gravity_multiplier if velocity.y > 0.0 else heavy_attack_rise_gravity_multiplier
+	elif vent_rising:
+		gravity_scale = VENT_RISE_GRAVITY
 	elif ground_hop_rising:
 		if velocity.y >= 0.0:
 			ground_hop_rising = false
@@ -1621,6 +1633,8 @@ func _apply_gravity(delta: float) -> void:
 		target_fall_speed = heavy_attack_max_fall_speed
 
 	velocity.y = min(velocity.y + gravity * gravity_scale * delta, target_fall_speed)
+	if vent_rising:
+		vent_rise_last_vy = velocity.y
 
 	if velocity.y >= 0.0:
 		jump_cut_available = false
@@ -3239,8 +3253,10 @@ func vent_launch(speed: float) -> bool:
 	long_jump_squat_timer = 0.0
 	sprint_turn_timer = 0.0
 	sprint_turn_direction = 0
-	velocity.y = -speed
+	velocity.y = -speed * VENT_LAUNCH_SCALE
 	vent_lift_timer = 0.15
+	vent_rising = true
+	vent_rise_last_vy = velocity.y
 	ground_hop_rising = false
 	jump_cut_available = false
 	coyote_timer = 0.0
@@ -4702,6 +4718,7 @@ func _respawn_player() -> void:
 	bunnyhop_chain = 0
 	backflip_run_direction = 0
 	dead = false
+	vent_rising = false
 	Ferocity.reset()
 	animated_sprite.rotation = 0.0
 	get_tree().call_group(&"training_dummies", &"reset_dummy")

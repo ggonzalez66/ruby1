@@ -54,7 +54,7 @@ position = Vector2(2900, 0)
 script = ExtResource("4_hazard")
 kind = "steam"
 size = Vector2(125, 400)
-launch_speed = 1150.0
+launch_speed = 940.0
 
 [node name="Crusher" type="Area2D" parent="."]
 position = Vector2(2200, 0)
