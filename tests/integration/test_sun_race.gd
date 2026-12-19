@@ -73,7 +73,12 @@ func _run() -> void:
 	hero.invulnerability_timer = 0.0
 	hero.take_damage(999, hero.global_position + Vector2(40, 0))
 	check(hero.dead, "Viridy cae")
-	await frames(int((race.RESTART_DELAY + 0.3) * 60.0))
+	# La cinemática de muerte ralentiza el tiempo: se espera a la reaparición (con tope), no un número fijo de cuadros.
+	for _i in range(900):
+		await frames(1)
+		if not hero.dead and race.deaths == 1 and not race.restarting:
+			break
+	await frames(2)
 	check(not hero.dead and hero.global_position.distance_to(race.start_position) < 4.0, "vuelve a la salida del sol")
 	check(hero.current_health == hero.max_health, "con la vida llena")
 	check(race.elapsed > before + race.RESTART_DELAY and race.deaths == 1, "el reloj siguió corriendo (%.1f → %.1f s)" % [before, race.elapsed])

@@ -42,8 +42,13 @@ func _physics_process(delta: float) -> void:
 			Fx.explosion(get_parent(), body.global_position + Vector2(0, -6), 0.3)
 			Sfx.play("sun_hit", -4.0, 1.2)
 			body.return_to_checkpoint(damage)
-	if is_visible_in_tree() and get_viewport_rect().grow(size.x).has_point(get_global_transform_with_canvas().origin):
-		queue_redraw()
+	# Solo se redibuja (onda animada) si el tramo toca la pantalla. Antes un tramo largo se redibujaba
+	# siempre: un polígono de miles de vértices triangulado cada cuadro (14 fps en el mundo del sol).
+	if is_visible_in_tree():
+		var origin := get_global_transform_with_canvas().origin
+		var span := Rect2(origin.x - size.x * 0.5, origin.y - 40.0, size.x, size.y + 80.0)
+		if get_viewport_rect().intersects(span):
+			queue_redraw()
 
 func _draw() -> void:
 	var half := size.x * 0.5
@@ -55,7 +60,9 @@ func _draw() -> void:
 	var step := 8.0
 	var x := -half
 	while x <= half:
-		var wave := sin(x * 0.045 + time * 2.2) * 3.0 + sin(x * 0.11 - time * 3.1) * 1.5
+		# Onda en coordenadas del mundo: los tramos contiguos empalman sin costura.
+		var wx := x + position.x
+		var wave := sin(wx * 0.045 + time * 2.2) * 3.0 + sin(wx * 0.11 - time * 3.1) * 1.5
 		top.append(Vector2(x, roundf(wave / 2.0) * 2.0))
 		x += step
 	var body := top.duplicate()

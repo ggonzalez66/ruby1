@@ -55,11 +55,19 @@ def ledge(a, b, y, thickness=40):
     block(unique("Ledge"), a, b, y, y + thickness, SUN_STYLE)
 
 
+LAVA_CHUNK = 640
+
+
 def lava(a, b):
-    S.node(unique("Lava"), "Area2D", {
-        "position": vec((a + b) / 2, LAVA_Y), "script": f'ExtResource("{LAVA}")',
-        "size": vec(b - a, 40), "damage": LAVA_DAMAGE,
-    })
+    """Lava en tramos de hasta LAVA_CHUNK px: cada tramo solo se anima cuando está en pantalla."""
+    count = max(1, math.ceil((b - a) / LAVA_CHUNK))
+    step = (b - a) / count
+    for i in range(count):
+        x0, x1 = a + step * i, a + step * (i + 1)
+        S.node(unique("Lava"), "Area2D", {
+            "position": vec((x0 + x1) / 2, LAVA_Y), "script": f'ExtResource("{LAVA}")',
+            "size": vec(x1 - x0, 40), "damage": LAVA_DAMAGE,
+        })
 
 
 def falling(x, y, width=140):

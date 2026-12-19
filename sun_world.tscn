@@ -184,9 +184,105 @@ script = ExtResource("9_checkpoint")
 heal_fraction = 0.0
 
 [node name="Lava4" type="Area2D" parent="."]
+position = Vector2(5517.65, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava5" type="Area2D" parent="."]
+position = Vector2(6152.94, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava6" type="Area2D" parent="."]
+position = Vector2(6788.24, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava7" type="Area2D" parent="."]
+position = Vector2(7423.53, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava8" type="Area2D" parent="."]
+position = Vector2(8058.82, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava9" type="Area2D" parent="."]
+position = Vector2(8694.12, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava10" type="Area2D" parent="."]
+position = Vector2(9329.41, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava11" type="Area2D" parent="."]
+position = Vector2(9964.71, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava12" type="Area2D" parent="."]
 position = Vector2(10600, 60)
 script = ExtResource("20_lava")
-size = Vector2(10800, 40)
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava13" type="Area2D" parent="."]
+position = Vector2(11235.3, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava14" type="Area2D" parent="."]
+position = Vector2(11870.6, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava15" type="Area2D" parent="."]
+position = Vector2(12505.9, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava16" type="Area2D" parent="."]
+position = Vector2(13141.2, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava17" type="Area2D" parent="."]
+position = Vector2(13776.5, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava18" type="Area2D" parent="."]
+position = Vector2(14411.8, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava19" type="Area2D" parent="."]
+position = Vector2(15047.1, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
+damage = 12
+
+[node name="Lava20" type="Area2D" parent="."]
+position = Vector2(15682.4, 60)
+script = ExtResource("20_lava")
+size = Vector2(635.294, 40)
 damage = 12
 
 [node name="TitleSteam" type="Label" parent="."]
