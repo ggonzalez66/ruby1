@@ -1,0 +1,113 @@
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="PackedScene" uid="uid://b50evv40bm1pk" path="res://playerr.tscn" id="1_player"]
+[ext_resource type="PackedScene" uid="uid://dhdb26xjccjmn" path="res://training_dummy.tscn" id="2_dummy"]
+[ext_resource type="PackedScene" path="res://sun_enemy.tscn" id="3_sun"]
+[ext_resource type="Script" path="res://jungle_background.gd" id="4_jungle"]
+[ext_resource type="Script" path="res://hud.gd" id="5_hud"]
+[ext_resource type="Script" path="res://music_player.gd" id="6_music"]
+[ext_resource type="Script" path="res://pause_menu.gd" id="7_pause"]
+[ext_resource type="Script" path="res://hazard.gd" id="8_hazard"]
+[ext_resource type="Script" path="res://checkpoint.gd" id="9_checkpoint"]
+[ext_resource type="Script" path="res://boss_spawner.gd" id="10_spawner"]
+[ext_resource type="Script" path="res://demo_complete.gd" id="11_demo"]
+[ext_resource type="Script" path="res://chaser_dummy.gd" id="12_chaser"]
+[ext_resource type="Script" path="res://platform.gd" id="13_platform"]
+[ext_resource type="Script" path="res://tutorial_sign.gd" id="14_sign"]
+[ext_resource type="Script" path="res://sun_background.gd" id="23_sunbg"]
+[ext_resource type="Script" path="res://boss_white_lion.gd" id="24_lion"]
+[ext_resource type="Script" path="res://lion_duel.gd" id="25_duel"]
+
+[node name="Main" type="Node2D"]
+
+[node name="SunBackground" type="ParallaxBackground" parent="."]
+script = ExtResource("23_sunbg")
+world_height = 1400
+
+[node name="BoundaryLeft" type="StaticBody2D" parent="."]
+position = Vector2(-30, -500)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(60, 1800)
+style = 6
+
+[node name="BoundaryRight" type="StaticBody2D" parent="."]
+position = Vector2(2630, -500)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(60, 1800)
+style = 6
+
+[node name="BoundaryTop" type="StaticBody2D" parent="."]
+position = Vector2(1300, -1430)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(2720, 60)
+style = 6
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(1300, 200)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(2600, 400)
+style = 6
+
+[node name="LedgeWest" type="StaticBody2D" parent="."]
+position = Vector2(620, -220)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(400, 20)
+style = 6
+one_way = true
+
+[node name="LedgeEast" type="StaticBody2D" parent="."]
+position = Vector2(1980, -220)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(400, 20)
+style = 6
+one_way = true
+
+[node name="TitleDuel" type="Label" parent="."]
+offset_left = 160
+offset_top = -560
+offset_right = 1060
+offset_bottom = -500
+theme_override_colors/font_color = Color(1, 0.88, 0.55, 0.55)
+theme_override_colors/font_outline_color = Color(0.05, 0.08, 0.05, 0.6)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 34
+text = "EL CORAZÓN DEL SOL · EL LEÓN BLANCO"
+
+[node name="WhiteLion" type="Area2D" parent="."]
+position = Vector2(2000, 0)
+script = ExtResource("24_lion")
+max_health = 160
+min_x = 120
+max_x = 2480
+engage_distance = 1400
+
+[node name="LionDuel" type="Node" parent="."]
+script = ExtResource("25_duel")
+ruby_position = Vector2(1300, -2)
+
+[node name="Playerr" parent="." instance=ExtResource("1_player")]
+position = Vector2(500, -2)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("5_hud")
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+process_mode = 3
+script = ExtResource("6_music")
+volume_db = -6.0
+bus = &"Music"
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("7_pause")
+
+[node name="DemoComplete" type="CanvasLayer" parent="."]
+script = ExtResource("11_demo")
+title_text = "RUBY1"
+message_text = "Venciste al León Blanco y te fundiste con el Ruby1."
+final_screen = true

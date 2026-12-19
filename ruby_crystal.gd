@@ -147,6 +147,11 @@ func _draw_star(at: Vector2, size: float, color: Color) -> void:
 func _on_body_entered(body: Node) -> void:
 	if merging or not body.is_in_group(&"player") or body.dead:
 		return
+	# En el mundo del sol el Ruby es la meta de la carrera: tocarlo lleva al duelo con el León Blanco.
+	var race := get_tree().get_first_node_in_group(&"sun_race")
+	if race != null and race.has_method("reach_goal"):
+		race.reach_goal()
+		return
 	_merge(body)
 
 func _merge(player: Node2D) -> void:
@@ -178,6 +183,10 @@ func _finish(layer: CanvasLayer) -> void:
 	# En la run del mapa: el sol de la Torre lleva al parkour final y el Ruby termina la run.
 	if RunState.active and goal_style == "sun":
 		RunState.go_to_parkour()
+		return
+	# Tras vencer al León Blanco, fundirse con el Ruby1 empieza la vuelta del León Rojo.
+	if RunState.active and get_tree().get_first_node_in_group(&"lion_duel") != null:
+		RunState.go_to_red_return()
 		return
 	if RunState.active and screen:
 		RunState.finish_victory(screen)

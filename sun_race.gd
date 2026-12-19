@@ -13,6 +13,8 @@ extends Node
 static var storage_dir := "user://records_v1"
 const SAMPLE_INTERVAL := 1.0 / 30.0
 const RESTART_DELAY := 1.4
+const GOAL_DELAY := 2.6
+const DUEL_SCENE := "res://lion_duel.tscn"
 const LION_SHADER := """
 shader_type canvas_item;
 uniform float alpha = 0.88;
@@ -135,8 +137,6 @@ func _physics_process(delta: float) -> void:
 			_record_frame()
 		if not player.dead and not restarting:
 			health_snapshot = player.current_health
-		if is_instance_valid(ruby) and ruby.get("merging"):
-			_finish()
 	_update_lion()
 	_update_hud(delta)
 
@@ -171,11 +171,43 @@ func _on_player_respawned() -> void:
 	player.current_health = mini(health_snapshot, player.max_health)
 	player.health_changed.emit(player.current_health, player.max_health)
 
+# Llamado por el Ruby (ruby_crystal.gd) al tocarlo: cierra la carrera y, tras el cartel, va al duelo.
+func reach_goal() -> void:
+	if finished:
+		return
+	_finish()
+	player.velocity = Vector2.ZERO
+	get_tree().create_timer(GOAL_DELAY, false).timeout.connect(_go_to_duel)
+
+func _go_to_duel() -> void:
+	var state := get_node_or_null("/root/RunState")
+	if state != null and state.active:
+		state.go_to_lion_duel()
+	else:
+		get_tree().change_scene_to_file(DUEL_SCENE)
+
+# Cuántas veces usó cada movimiento (para el repertorio del León en el duelo): cuenta los arranques de cada
+# animación en la grabación.
+func count_moves() -> Dictionary:
+	var groups := {"dash": ["dash", "charge", "dash_attack"], "uppercut": ["uppercut"],
+		"heavy": ["heavy_aerial", "ground_heavy"], "walljump": ["wall_jump"]}
+	var counts := {"dash": 0, "uppercut": 0, "heavy": 0, "walljump": 0}
+	var previous := ""
+	for frame in samples:
+		var animation := String(frame[3])
+		if animation != previous:
+			for key in groups:
+				if animation in groups[key]:
+					counts[key] += 1
+		previous = animation
+	return counts
+
 func _finish() -> void:
 	finished = true
 	var won := elapsed < lion_time
 	result = {"time": elapsed, "lion_time": lion_time, "won": won, "health": player.current_health,
-		"max_health": player.max_health, "deaths": deaths, "lion": lion_mode, "version": circuit_version}
+		"max_health": player.max_health, "deaths": deaths, "lion": lion_mode, "version": circuit_version,
+		"moves": count_moves()}
 	var state := get_node_or_null("/root/RunState")
 	if state != null and "sun_race" in state:
 		state.sun_race = result
