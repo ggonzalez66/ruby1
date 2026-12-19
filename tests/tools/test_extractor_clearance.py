@@ -30,8 +30,8 @@ def main():
         assert posts, f'{room.name}: no se encontraron extractores'
         for name, (x, floor) in posts.items():
             count += 1
-            # Desde fuera de ambas compuertas hasta la máquina, a la altura de Viridy.
-            access = (x - 250, floor - 32, x + 250, floor - 2)
+            # Desde fuera de ambas compuertas hasta la máquina, con la altura completa de Viridy de pie (110 px).
+            access = (x - 250, floor - 110, x + 250, floor - 2)
             for solid, bounds in solids.items():
                 if overlaps(access, bounds):
                     failures.append(f'{room.name}: {name} bloqueado por {solid}')
