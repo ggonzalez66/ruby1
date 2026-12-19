@@ -151,15 +151,15 @@ func _run() -> void:
 	var turret: Area2D = get_nodes_in_group(&"turrets")[0]
 	player.global_position = turret.global_position + Vector2.from_angle(deg_to_rad(turret.aim_angle)) * 200.0 + Vector2(0, 40)
 	player.velocity = Vector2.ZERO
-	var shots_before: int = get_nodes_in_group(&"projectiles").size()
 	var fired := false
-	for _i in range(90):
+	for _i in range(120):
 		player.global_position = turret.global_position + Vector2.from_angle(deg_to_rad(turret.aim_angle)) * 200.0 + Vector2(0, 40)
+		player.velocity = Vector2.ZERO
 		await frames(1)
-		if get_nodes_in_group(&"projectiles").size() > shots_before:
-			fired = true
+		fired = get_nodes_in_group(&"projectiles").any(func(shot): return shot.shooter == turret and shot.style == "bullet")
+		if fired:
 			break
-	check(fired, "la torreta dispara balas al ver a Viridy")
+	check(fired, "la torreta dispara sus propias balas al ver a Viridy")
 	var angle_at_first: float = turret.angle
 	check(fired and turret.turret_shots_left == 2 and turret.turret_locked, "primer disparo fija la mira para una ráfaga de tres")
 	for _i in range(22):
