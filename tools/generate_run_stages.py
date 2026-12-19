@@ -314,11 +314,20 @@ def outdoor_stage(K, theme):
             slot += 120
         enclosure(K, f"GroundPost{n}", slot, 0, "safe")
         blocked.append((slot - 60, slot + 500))
-    for n, sx in enumerate(ox(s) for s in cfg["silos"]):
+    # Los silos atraviesan ambos niveles. Reserva el recinto y sus entradas
+    # incluso en la ruta alta antes de añadir cualquier torre maciza.
+    silo_clearance = blocked + [(left - 30, right + 30) for kind, left, right in spans if kind == "enclosure"]
+    for n, target in enumerate(ox(s) for s in cfg["silos"]):
+        # Busca cerca de la posición original sin tapar ninguna de las dos compuertas.
+        options = sorted(range(ENTRANCE_X + 750, W - 900, 20), key=lambda x: abs(x - target))
+        sx = next((x for x in options if all(x + 460 < a or x - 420 > b for a, b in silo_clearance)), None)
+        if sx is None:
+            raise ValueError(f"{theme}: el silo {n} no cabe sin bloquear un acceso")
         # Silo: torre maciza; se sube por el pozo entre el silo y un pilar (walljumps) o se rodea por arriba.
         K.block(f"Silo{n}", sx, sx + 420, high - 120, 0, K.METAL)
         K.block(f"SiloPillar{n}", sx - 386, sx - 346, high + 60, -140, K.CLIMB_WALL)
         blocked.append((sx - 420, sx + 460))
+        silo_clearance.append((sx - 420, sx + 460))
     placed = 0
     attempts = 0
     while placed < cfg["containers"] and attempts < 80:

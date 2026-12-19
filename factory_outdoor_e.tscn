@@ -605,68 +605,46 @@ script = ExtResource("26_extractor")
 metadata/route = "safe"
 
 [node name="Silo0" type="StaticBody2D" parent="."]
-position = Vector2(4456, -315)
+position = Vector2(3140, -315)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(420, 630)
 style = 5
 
 [node name="SiloPillar0" type="StaticBody2D" parent="."]
-position = Vector2(3880, -295)
+position = Vector2(2564, -295)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 310)
 style = 4
 
 [node name="Silo1" type="StaticBody2D" parent="."]
-position = Vector2(9173, -315)
+position = Vector2(11360, -315)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(420, 630)
 style = 5
 
 [node name="SiloPillar1" type="StaticBody2D" parent="."]
-position = Vector2(8597, -295)
+position = Vector2(10784, -295)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 310)
 style = 4
 
-[node name="Container2748" type="StaticBody2D" parent="."]
-position = Vector2(2878, -75)
+[node name="Container9764" type="StaticBody2D" parent="."]
+position = Vector2(9894, -75)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(260, 150)
 style = 5
 
-[node name="ContainerTop2748" type="StaticBody2D" parent="."]
-position = Vector2(2903, -225)
+[node name="ContainerTop9764" type="StaticBody2D" parent="."]
+position = Vector2(9919, -225)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(210, 150)
 style = 5
-
-[node name="Crusher9864" type="Area2D" parent="."]
-position = Vector2(9864, 0)
-script = ExtResource("27_hazard")
-kind = "crusher"
-size = Vector2(170, 330)
-period = 2.2
-phase = 0.4
-active_time = 0.5
-warn_time = 0.6
-damage = 18
-
-[node name="Crusher2526" type="Area2D" parent="."]
-position = Vector2(2526, 0)
-script = ExtResource("27_hazard")
-kind = "crusher"
-size = Vector2(170, 330)
-period = 2.2
-phase = 2.8
-active_time = 0.5
-warn_time = 0.6
-damage = 18
 
 [node name="FactoryDoor" type="Area2D" parent="."]
 position = Vector2(11950, 0)
@@ -778,7 +756,7 @@ metadata/kind = "restorer"
 metadata/min_depth = 4
 
 [node name="Spawn14" type="Marker2D" parent="Spawns"]
-position = Vector2(11187, 0)
+position = Vector2(11127, 0)
 metadata/kind = "rifleman"
 metadata/min_depth = 5
 
