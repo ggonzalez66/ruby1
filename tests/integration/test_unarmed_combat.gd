@@ -210,30 +210,22 @@ func _run() -> void:
 	# Un OPEN con vida llena ya no se ejecuta de golpe: es un critical rush (sin machacar, solo daña).
 	check(captured and rushed and not target.ruby_core.broken and target.visible and target.current_health < 100, "Parry + pesado de Viridy sobre un OPEN con vida llena abre el critical rush (vida %d)" % target.current_health)
 	target.queue_free()
-	# El pesado que deja a cero no ejecuta en el mismo impacto: primero DYING, luego otro pesado.
+	# El kit base remata en el mismo impacto letal, sin un segundo pesado ni Rush.
 	await reset()
 	target = enemy(Vector2(90, -2), 3)
 	target.set_physics_process(false)
 	await frames(2)
 	await tap("heavy_attack")
-	await frames(2)
-	check(target.ruby_core.dying and player.execution_core == null, "El pesado que lo deja a cero lo pone en DYING sin ejecutarlo")
-	for _i in range(40):
-		await frames(1)
-	player.position = Vector2(0, -2)
-	player.facing = 1
-	player._update_facing_visual()
-	player.ground_heavy_cooldown_timer = 0.0
-	player.attack_cooldown_timer = 0.0
-	await frames(1)
-	await tap("heavy_attack")
 	captured = false
-	for _i in range(60):
-		await frames(1)
-		captured = captured or player.execution_core != null
+	rushed = false
+	for _i in range(90):
+		captured = captured or player.execution_core == target.ruby_core
+		rushed = rushed or player.rush_hits >= 0
 		if target.ruby_core.broken:
 			break
-	check(captured and target.ruby_core.broken, "El siguiente pesado ejecuta al enemigo en DYING")
+		await frames(1)
+	check(captured and not rushed, "El pesado letal captura el núcleo de inmediato, sin Critical Rush")
+	check(target.ruby_core.broken and player.execution_core == null, "El mismo pesado termina la ejecución sin una segunda pulsación")
 	target.queue_free()
 	release()
 	print("RESULTADO: %d/%d" % [checks - fails, checks])
