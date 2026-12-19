@@ -79,6 +79,8 @@ var airtime := 0.0
 var airtime_active := false
 var airtime_paused := false
 
+var ruby_return := false
+var return_wrath_used := false
 var points := 0.0
 var rank := 0
 var grace := 0.0
@@ -183,6 +185,21 @@ func fill_for_testing() -> void:
 	grace = DRAIN_GRACE
 	_set_points(MAX_POINTS)
 
+func set_ruby_return(enabled: bool) -> void:
+	if ruby_return == enabled:
+		return
+	ruby_return = enabled
+	return_wrath_used = false
+	reset()
+
+func can_arm_wrath() -> bool:
+	return rank == RANKS.size() - 1 and (not ruby_return or not return_wrath_used)
+
+func spend_wrath() -> void:
+	if ruby_return:
+		return_wrath_used = true
+	reset()
+
 func reset() -> void:
 	style_locked = false
 	drain_locked = false
@@ -267,6 +284,8 @@ func _rank_floor(index: int) -> float:
 	return max(index, 0) * RANK_POINTS
 
 func _set_points(value: float) -> void:
+	if ruby_return:
+		value = MAX_POINTS
 	if style_locked and value > points:
 		return
 	points = clamp(value, 0.0, MAX_POINTS)

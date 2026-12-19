@@ -1,0 +1,106 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://red_return.gd" id="1_return"]
+[ext_resource type="PackedScene" path="res://playerr.tscn" id="2_player"]
+[ext_resource type="Script" path="res://platform.gd" id="3_platform"]
+[ext_resource type="Script" path="res://factory_hazard.gd" id="4_hazard"]
+[ext_resource type="Script" path="res://breakable_gate.gd" id="5_gate"]
+[ext_resource type="Script" path="res://hud.gd" id="6_hud"]
+[ext_resource type="Script" path="res://demo_complete.gd" id="7_results"]
+[ext_resource type="Script" path="res://pause_menu.gd" id="8_pause"]
+[ext_resource type="Script" path="res://rifleman.gd" id="9_rifleman"]
+
+[sub_resource type="RectangleShape2D" id="Rectangle_exit"]
+size = Vector2(70, 210)
+
+[node name="RedReturn" type="Node2D"]
+script = ExtResource("1_return")
+
+[node name="Floor" type="StaticBody2D" parent="."]
+position = Vector2(1730, 80)
+collision_layer = 2
+script = ExtResource("3_platform")
+size = Vector2(3460, 160)
+style = 5
+
+[node name="BoundLeft" type="StaticBody2D" parent="."]
+position = Vector2(-30, -335)
+collision_layer = 2
+script = ExtResource("3_platform")
+size = Vector2(60, 670)
+style = 5
+
+[node name="BoundRight" type="StaticBody2D" parent="."]
+position = Vector2(3490, -335)
+collision_layer = 2
+script = ExtResource("3_platform")
+size = Vector2(60, 670)
+style = 5
+
+[node name="MaintenanceGate" type="Area2D" parent="."]
+position = Vector2(2640, -300)
+script = ExtResource("5_gate")
+
+[node name="MaintenanceCatwalk" type="StaticBody2D" parent="."]
+position = Vector2(1950, -287)
+collision_layer = 2
+script = ExtResource("3_platform")
+size = Vector2(1520, 26)
+style = 6
+one_way = true
+
+[node name="MaintenanceVent" type="Area2D" parent="."]
+position = Vector2(2900, 0)
+script = ExtResource("4_hazard")
+kind = "steam"
+size = Vector2(125, 400)
+launch_speed = 1150.0
+
+[node name="Crusher" type="Area2D" parent="."]
+position = Vector2(2200, 0)
+script = ExtResource("4_hazard")
+kind = "crusher"
+size = Vector2(220, 260)
+period = 2.5
+warn_time = 0.65
+active_time = 0.65
+
+[node name="Saw" type="Area2D" parent="."]
+position = Vector2(1620, 0)
+script = ExtResource("4_hazard")
+kind = "saw"
+travel = 315.0
+period = 2.7
+
+[node name="Cover" type="StaticBody2D" parent="."]
+position = Vector2(975, -35)
+collision_layer = 2
+script = ExtResource("3_platform")
+size = Vector2(100, 70)
+style = 5
+
+[node name="Rifleman" type="Area2D" parent="."]
+position = Vector2(1950, -2)
+script = ExtResource("9_rifleman")
+
+[node name="Playerr" parent="." instance=ExtResource("2_player")]
+position = Vector2(3260, -2)
+
+[node name="Exit" type="Area2D" parent="."]
+position = Vector2(105, -90)
+collision_layer = 0
+collision_mask = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Exit"]
+shape = SubResource("Rectangle_exit")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("6_hud")
+show_timer = false
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("8_pause")
+
+[node name="DemoComplete" type="CanvasLayer" parent="."]
+script = ExtResource("7_results")
+final_screen = true

@@ -95,7 +95,7 @@ func tick(delta: float) -> void:
 		cancel()
 		return
 	if state in [State.IDLE, State.CHARGING]:
-		var can_charge: bool = player.is_crouching() and Ferocity.rank == 6
+		var can_charge: bool = player.is_crouching() and Ferocity.can_arm_wrath()
 		if can_charge:
 			if state != State.CHARGING:
 				Sfx.start_loop("wrath_charge")
@@ -168,9 +168,9 @@ func tick(delta: float) -> void:
 	queue_redraw()
 
 func arm() -> void:
-	if state not in [State.IDLE, State.CHARGING] or Ferocity.rank != 6:
+	if state not in [State.IDLE, State.CHARGING] or not Ferocity.can_arm_wrath():
 		return
-	Ferocity.reset()
+	Ferocity.spend_wrath()
 	Ferocity.style_locked = true
 	Ferocity.special_name = "Wrath of Nature"
 	Ferocity.special_progress = 1.0

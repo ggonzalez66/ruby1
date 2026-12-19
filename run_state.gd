@@ -19,6 +19,7 @@ const FOUNTAIN_SCENE := "res://fountain.tscn"
 const SHOP_SCENE := "res://fox_shop.tscn"
 const TOWER_SCENE := "res://tower_finale.tscn"
 const PARKOUR_SCENE := "res://sun_world.tscn"
+const RED_RETURN_SCENE := "res://red_return.tscn"
 # Variantes de nivel: cada enfrentamiento elige una versión de las afueras y otra de dentro de la fábrica
 # con mazos independientes para las dos fases.
 const FIGHT_VARIANTS := [
@@ -29,7 +30,7 @@ const FIGHT_VARIANTS := [
 	["res://factory_boss.tscn"],
 ]
 const RUN_SCENES := FIGHT_VARIANTS[0] + FIGHT_VARIANTS[1] + FIGHT_VARIANTS[2] + [
-	FOUNTAIN_SCENE, SHOP_SCENE, TOWER_SCENE, PARKOUR_SCENE]
+	FOUNTAIN_SCENE, SHOP_SCENE, TOWER_SCENE, PARKOUR_SCENE, RED_RETURN_SCENE]
 
 const START := "start"
 const FIGHT := "fight"
@@ -268,6 +269,12 @@ func go_to_parkour() -> void:
 	# Tras los tres guardianes, el sol absorbe a Viridy y, desde el blanco, aparece el camino al Ruby.
 	fade_rect.color = Color(1.0, 0.97, 0.85, 1.0)
 	change_scene(PARKOUR_SCENE, false)
+
+func go_to_red_return() -> void:
+	if not active or finished or changing:
+		return
+	fade_rect.color = Color(1.0, 0.84, 0.81, 1.0)
+	change_scene(RED_RETURN_SCENE, false)
 
 func finish_victory(screen: Node) -> void:
 	# Al fundirse con el Ruby: pantalla de run completada y fin de la run.

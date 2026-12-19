@@ -15,6 +15,7 @@ var trail: ColorRect
 var value_label: Label
 var trail_tween: Tween
 var fill_tween: Tween
+@export var show_timer := true
 var elapsed_time := 0.0
 var timer_main_label: Label
 var timer_millis_label: Label
@@ -55,7 +56,8 @@ const BOSS_INDICATOR_MARGIN := 14.0
 func _ready() -> void:
 	layer = 10
 	_build()
-	_build_timer()
+	if show_timer:
+		_build_timer()
 	_build_boss_indicator()
 	_build_death_screen()
 	_build_boss_banner()
@@ -71,7 +73,8 @@ func _process(delta: float) -> void:
 		elapsed_time = Stats.total_time
 	else:
 		elapsed_time += delta
-	_update_timer_text()
+	if show_timer:
+		_update_timer_text()
 	_update_boss_indicator()
 	_update_boss_banner()
 	_update_knife_warning(delta)
