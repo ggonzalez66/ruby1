@@ -169,11 +169,11 @@ def enclosure(K, name, x0, floor_y, route, width=440, height=250, slab=False):
     x1 = x0 + width
     if slab:
         K.block(f"{name}Floor", x0 - 30, x1 + 30, floor_y, floor_y + 40, K.METAL)
-    # Techo con borde superior atravesable y dinteles de adorno: el wallrun por la compuerta sigue de largo
-    # hasta arriba del recinto en vez de chocar con los dinteles.
-    K.block(f"{name}Roof", x0, x1, floor_y - height - 30, floor_y - height, K.METAL, top_only=True)
-    K.block(f"{name}LintelL", x0, x0 + 40, floor_y - height, floor_y - 200, K.METAL, solid=False)
-    K.block(f"{name}LintelR", x1 - 40, x1, floor_y - height, floor_y - 200, K.METAL, solid=False)
+    # Techo y dinteles macizos (hay que romper una compuerta para entrar), pero a ras de las compuertas y sin
+    # alero: compuerta, dintel y techo forman una sola pared, así el wallrun sigue de largo hasta arriba.
+    K.block(f"{name}Roof", x0, x1, floor_y - height - 30, floor_y - height, K.METAL)
+    K.block(f"{name}LintelL", x0, x0 + 40, floor_y - height, floor_y - 200, K.METAL)
+    K.block(f"{name}LintelR", x1 - 40, x1, floor_y - height, floor_y - 200, K.METAL)
     gate(K, f"{name}GateL", x0 + 20, floor_y)
     gate(K, f"{name}GateR", x1 - 20, floor_y)
     extractor(K, f"{name}Extractor", (x0 + x1) / 2, floor_y, route)

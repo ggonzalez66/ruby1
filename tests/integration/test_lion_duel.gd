@@ -37,12 +37,13 @@ func _run() -> void:
 	load("res://sun_race.gd").storage_dir = "user://test_records"
 	var state: Node = root.get_node("RunState")
 
-	print("== Ganaste la carrera: sin ventaja")
+	print("== Ganaste la carrera: el revive es tuyo")
 	state.sun_race = {"won": true, "time": 30.0, "lion_time": 37.4, "health": 25, "moves": {"dash": 9, "uppercut": 0, "heavy": 1}}
 	await open("res://lion_duel.tscn")
 	var lion: Area2D = current_scene.get_node("WhiteLion")
 	var hero: CharacterBody2D = current_scene.get_node("Playerr")
-	check(not lion.buffed and not lion.aura.visible, "sin ventaja ni aura")
+	var duel: Node = current_scene.get_node("LionDuel")
+	check(lion.revive_left == 0 and not lion.aura.visible and duel.revive_left == 1, "el León sin revive ni aura; Viridy con uno")
 	check(lion.max_health == 160, "vida normal (%d)" % lion.max_health)
 	var dashes := 0
 	for _i in range(200):
@@ -67,46 +68,54 @@ func _run() -> void:
 	check(lion.global_position.distance_to(lion.aim) < 2.0, "cae donde estabas")
 	check(hero.current_health == 100 - lion.damage_of(lion.Move.HEAVY), "y la onda te alcanza (%d)" % hero.current_health)
 
-	print("== Perdiste la carrera: ventaja hasta el parry")
-	state.sun_race = {"won": false, "time": 45.0, "lion_time": 37.4, "health": 80, "moves": {"uppercut": 5}}
-	await open("res://lion_duel.tscn")
-	lion = current_scene.get_node("WhiteLion")
-	hero = current_scene.get_node("Playerr")
-	check(lion.buffed and lion.aura.visible, "empieza con ventaja (aura dorada)")
-	check(lion.max_health == 160, "pero no con más vida")
-	check(lion.telegraph_time(lion.Move.DASH) < lion.TELEGRAPH[lion.Move.DASH] and lion.damage_of(lion.Move.DASH) > lion.DAMAGE[lion.Move.DASH], "anuncia más rápido y pega más fuerte")
-	# Parry real: el rugido de Viridy recibe la embestida.
-	hero.global_position = lion.global_position + Vector2(-260, -2)
-	hero.velocity = Vector2.ZERO
-	await frames(4)
-	lion.combat_started = true
-	lion._face(hero)
-	lion._start_warning(hero, lion.Move.DASH)
-	hero.current_health = 100
-	var parried := false
-	for _i in range(90):
-		hero.roar_active = true
-		hero.roar_explosive_timer = 0.2
-		await frames(1)
-		if not lion.buffed:
-			parried = true
-			break
-	hero.roar_active = false
-	hero.roar_explosive_timer = 0.0
-	check(parried and not lion.aura.visible and hero.current_health == 100, "parrearlo con el rugido rompe la ventaja sin recibir daño (vida %d)" % hero.current_health)
-
-	print("== Caer reinicia el duelo")
-	lion.current_health = 50
+	print("== Tu revive: te levantas ahí mismo y el León sigue igual")
+	lion.current_health = 70
+	hero.global_position = Vector2(900, -2)
+	await frames(3)
+	var fall_x := hero.global_position.x
 	hero.invulnerability_timer = 0.0
 	hero.take_damage(999, hero.global_position + Vector2(40, 0))
-	var duel: Node = current_scene.get_node("LionDuel")
+	for _i in range(400):
+		await frames(1)
+		if not hero.dead:
+			break
+	await frames(2)
+	check(not hero.dead and hero.current_health == hero.max_health / 2 and absf(hero.global_position.x - fall_x) < 30.0, "revive donde cayó con media vida (%d, x %.0f)" % [hero.current_health, hero.global_position.x])
+	check(lion.current_health == 70 and duel.attempts == 1 and duel.revive_left == 0, "el León no se reinicia ni cuenta otro intento")
+
+	print("== Sin revive: el duelo se reinicia con la vida de llegada")
+	duel.arrival_health = 37
+	hero.invulnerability_timer = 0.0
+	hero.take_damage(999, hero.global_position + Vector2(40, 0))
 	for _i in range(600):
 		await frames(1)
 		if not hero.dead:
 			break
 	await frames(2)
-	check(not hero.dead and hero.current_health == hero.max_health and duel.attempts == 2, "vuelves con la vida llena (intento %d)" % duel.attempts)
-	check(lion.current_health == lion.max_health and lion.buffed, "y el León vuelve a empezar, con su ventaja")
+	check(not hero.dead and hero.current_health == 37 and duel.attempts == 2, "vuelves con la vida con la que llegaste (%d, intento %d)" % [hero.current_health, duel.attempts])
+	check(lion.current_health == lion.max_health and duel.revive_left == 1, "el León vuelve a empezar y recuperas tu revive")
+
+	print("== Perdiste la carrera: el León tiene un revive")
+	state.sun_race = {"won": false, "time": 45.0, "lion_time": 37.4, "health": 80, "moves": {"uppercut": 5}}
+	await open("res://lion_duel.tscn")
+	lion = current_scene.get_node("WhiteLion")
+	hero = current_scene.get_node("Playerr")
+	duel = current_scene.get_node("LionDuel")
+	check(lion.revive_left == 1 and lion.aura.visible and duel.revive_left == 0, "aura dorada: el León tiene un revive y tú no")
+	check(lion.max_health == 160, "pero no más vida máxima")
+	lion.combat_started = true
+	lion.ruby_core.spawn_grace_left = 0.0
+	lion.take_hit(Vector2.ZERO, 1, 9999)
+	lion.ruby_core.claim(hero)
+	lion.ruby_core.complete(hero)
+	await frames(3)
+	check(not lion.is_defeated() and lion.current_health == 80 and not lion.aura.visible and lion.ruby_core.visible, "el primer remate no lo vence: se levanta con media vida (%d)" % lion.current_health)
+	lion.ruby_core.spawn_grace_left = 0.0
+	lion.take_hit(Vector2.ZERO, 1, 9999)
+	lion.ruby_core.claim(hero)
+	lion.ruby_core.complete(hero)
+	await frames(3)
+	check(lion.is_defeated(), "el segundo remate sí lo vence")
 
 	print("== Vencerlo: el Ruby1 y la vuelta del León Rojo")
 	state.start_run(5)

@@ -397,7 +397,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(440, 30)
 style = 5
-top_only = true
 
 [node name="Post1_0LintelL" type="StaticBody2D" parent="."]
 position = Vector2(7712, -230)
@@ -405,7 +404,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post1_0LintelR" type="StaticBody2D" parent="."]
 position = Vector2(8112, -230)
@@ -413,7 +411,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post1_0GateL" type="Area2D" parent="."]
 position = Vector2(7712, 0)
@@ -467,7 +464,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(440, 30)
 style = 5
-top_only = true
 
 [node name="Post2_0LintelL" type="StaticBody2D" parent="."]
 position = Vector2(2984, -670)
@@ -475,7 +471,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post2_0LintelR" type="StaticBody2D" parent="."]
 position = Vector2(3384, -670)
@@ -483,7 +478,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post2_0GateL" type="Area2D" parent="."]
 position = Vector2(2984, -440)
@@ -540,7 +534,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(440, 30)
 style = 5
-top_only = true
 
 [node name="Post3_0LintelL" type="StaticBody2D" parent="."]
 position = Vector2(3401, -1110)
@@ -548,7 +541,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post3_0LintelR" type="StaticBody2D" parent="."]
 position = Vector2(3801, -1110)
@@ -556,7 +548,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post3_0GateL" type="Area2D" parent="."]
 position = Vector2(3401, -880)
@@ -579,7 +570,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(440, 30)
 style = 5
-top_only = true
 
 [node name="Post3_1LintelL" type="StaticBody2D" parent="."]
 position = Vector2(5725, -1110)
@@ -587,7 +577,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post3_1LintelR" type="StaticBody2D" parent="."]
 position = Vector2(6125, -1110)
@@ -595,7 +584,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post3_1GateL" type="Area2D" parent="."]
 position = Vector2(5725, -880)
@@ -660,7 +648,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(440, 30)
 style = 5
-top_only = true
 
 [node name="Post4_0LintelL" type="StaticBody2D" parent="."]
 position = Vector2(6019, -1550)
@@ -668,7 +655,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post4_0LintelR" type="StaticBody2D" parent="."]
 position = Vector2(6419, -1550)
@@ -676,7 +662,6 @@ collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(40, 60)
 style = 5
-solid = false
 
 [node name="Post4_0GateL" type="Area2D" parent="."]
 position = Vector2(6019, -1320)
