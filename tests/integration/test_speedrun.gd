@@ -182,7 +182,12 @@ func _run() -> void:
 	print("== Ready, ticks y GO en todos los modos")
 	for scene in session.MODES:
 		change_scene_to_file(scene)
-		await frames(6)
+		# Cargar una etapa grande puede tardar más de unos pocos cuadros: se espera a que esté montada.
+		for _i in range(240):
+			await frames(1)
+			if current_scene != null and current_scene.scene_file_path == scene and current_scene.has_node("Playerr"):
+				break
+		await frames(2)
 		player = current_scene.get_node("Playerr")
 		check(session.player == player and session.running, "el escenario inicia su sesión automáticamente")
 		session.begin_run(player, true)

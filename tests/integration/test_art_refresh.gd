@@ -77,7 +77,11 @@ func _run() -> void:
 	check(not player.claw_slash_sprite.visible, "startup no muestra el slash antes de activar el daño")
 	player.combo.tick(player.combo.startup + 0.001)
 	player._update_attack_animation()
-	check(player.claw_slash_sprite.visible and player.claw_slash_sprite.hframes == 8 and player.claw_slash_sprite.z_index > 0, "los slashes del combo se dibujan delante del personaje")
+	# Desde el combo de cuatro golpes los cortes son trazos (AttackEffects) que siguen la pose; el sprite de
+	# zarpazo queda para el dash. AttackEffects va después del sprite en el pivote: se dibuja delante.
+	var stroke_visible: bool = player.effect_strokes[0].any(func(line): return line.visible)
+	var in_front: bool = player.attack_effects.z_index >= player.animated_sprite.z_index and player.attack_effects.get_index() > player.animated_sprite.get_index() if player.attack_effects.get_parent() == player.animated_sprite.get_parent() else player.attack_effects.z_index >= 0
+	check(player.attack_effects.visible and stroke_visible and in_front, "los slashes del combo se dibujan delante del personaje")
 	player.combo.tick(player.combo.active_time)
 	player._update_attack_animation()
 	check(not player.claw_slash_sprite.visible, "recovery retira el slash al terminar la fase activa")

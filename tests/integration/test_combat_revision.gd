@@ -49,7 +49,8 @@ func _run() -> void:
 		if not player._is_attack_active() and player.attack_cooldown_timer <= 0.0:
 			break
 	check(player.running_attack_cooldown_timer > 0.1, "el ataque normal se recupera antes del cooldown del dash attack")
-	for hit in [1, 2, 3, 4, 5]:
+	# Combo de cuatro golpes (dos zarpazos, rodillazo y patada final).
+	for hit in [1, 2, 3, 4]:
 		await tap("attack")
 		if hit > 1:
 			for tick in range(30):
