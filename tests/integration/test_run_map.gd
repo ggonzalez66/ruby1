@@ -305,7 +305,25 @@ func _run() -> void:
 	check(not root.get_node("RunSession").running, "sin cuenta atrás ni récord de etapa dentro de la run")
 	var ruby: Node = current_scene.get_node("Ruby1")
 	player().global_position = ruby.global_position + Vector2(0, -4)
-	await frames(500)
+	# La meta de la carrera lleva al duelo con el León Blanco; vencerlo hace aparecer el Ruby1.
+	check(await wait_scene("res://lion_duel.tscn", 600), "tocar el Ruby del sol lleva al duelo con el León Blanco")
+	await frames(10)
+	var lion: Node = current_scene.get_node("WhiteLion")
+	lion.combat_started = true
+	lion.ruby_core.spawn_grace_left = 0.0
+	lion.take_hit(Vector2.ZERO, 1, 9999)
+	lion.ruby_core.claim(player())
+	lion.ruby_core.complete(player())
+	var duel: Node = current_scene.get_node("LionDuel")
+	for _i in range(200):
+		await frames(1)
+		if duel.ruby != null:
+			break
+	player().global_position = duel.ruby.global_position + Vector2(0, -4)
+	check(await wait_scene(state.RED_RETURN_SCENE, 900), "fundirse con el Ruby1 lleva a la vuelta del León Rojo")
+	await frames(10)
+	current_scene._on_exit(player())
+	await frames(60)
 	demo = get_first_node_in_group(&"demo_complete")
 	check(demo.root_control.visible and demo.title_label.text == "¡RUN COMPLETADA!", "fundirse con el Ruby termina la run (%s)" % demo.title_label.text)
 	check(not state.active, "la run queda cerrada")

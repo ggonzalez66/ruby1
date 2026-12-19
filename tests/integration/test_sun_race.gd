@@ -135,7 +135,14 @@ func _run() -> void:
 	check(FileAccess.file_exists(race.history_path()), "y en el historial")
 	var state: Node = root.get_node("RunState")
 	check(not state.sun_race.is_empty() and state.sun_race.get("won", false), "el resultado queda para el duelo final")
-	await frames(400)
+	check(state.sun_race.has("moves"), "con los movimientos que usaste (%s)" % str(state.sun_race.get("moves", {})))
+	var reached_duel := false
+	for _i in range(400):
+		await frames(1)
+		if current_scene != null and current_scene.scene_file_path == "res://lion_duel.tscn":
+			reached_duel = true
+			break
+	check(reached_duel, "tras la meta llega el duelo con el León Blanco")
 
 	print("== Segunda carrera: corre tu mejor tiempo")
 	paused = false
