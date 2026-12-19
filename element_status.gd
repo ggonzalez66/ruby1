@@ -91,23 +91,23 @@ func _drop_ice() -> void:
 func is_frozen() -> bool:
 	return frozen_left > 0.0
 
-func apply(element: String, damage: int) -> int:
+func apply(element: String, damage: int, immediate := false) -> int:
 	# Una variante no sufre su propio elemento.
 	if enemy.get_meta(&"element", "") == element:
 		return damage
 	match element:
 		"electric":
-			return _electric(damage)
+			return _electric(damage, immediate)
 		"fire":
 			ignite()
 			return ceili(damage * (BEAST_BONUS if Upgrades.kind_of(enemy) == &"beast" else 1.0))
 		"ice":
-			_chill()
+			_chill(immediate)
 	return damage
 
 # ---------- Electricidad
 
-func _electric(damage: int) -> int:
+func _electric(damage: int, immediate: bool) -> int:
 	var machine: bool = Upgrades.kind_of(enemy) == &"machine"
 	var total := ceili(damage * ELECTRIC_BONUS * (MACHINE_BONUS if machine else 1.0))
 	var near := _neighbours()
@@ -117,7 +117,7 @@ func _electric(damage: int) -> int:
 		other.take_hit(center, 1 if other.global_position.x >= center.x else -1, maxi(1, total / 2))
 	marks += 1
 	marks_left = MARK_TIME
-	if marks >= STACKS_TO_PROC:
+	if immediate or marks >= STACKS_TO_PROC:
 		marks = 0
 		_stun(enemy, MACHINE_STUN_TIME if machine else STUN_TIME)
 		for other in near:
@@ -184,13 +184,13 @@ func ignite() -> void:
 
 # ---------- Hielo
 
-func _chill() -> void:
+func _chill(immediate: bool) -> void:
 	if ice_cooldown > 0.0 or is_frozen():
 		return
 	ice_stacks += 1
 	ice_left = ICE_TIME
 	slow_left = SLOW_TIME
-	if ice_stacks >= STACKS_TO_PROC:
+	if immediate or ice_stacks >= STACKS_TO_PROC:
 		_freeze()
 	queue_redraw()
 

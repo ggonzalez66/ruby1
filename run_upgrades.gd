@@ -10,6 +10,7 @@ signal owned_changed
 
 const ELEMENT_STATUS := preload("res://element_status.gd")
 const STATUS_NAME := "ElementStatus"
+const HEAVY_ELEMENT_COOLDOWN := 3.0
 const REROLL_COST := 5
 const BOSS_RUBIES := 10
 const RUBY_COLOR := Color(1.0, 0.22, 0.3)
@@ -60,8 +61,6 @@ const CATALOG := {
 		"text": "La invisibilidad al salir de un bush dura 4 s más."},
 	"temper": {"title": "Temple elemental", "price": 10, "color": Color(0.85, 0.85, 0.9),
 		"text": "Los elementos enemigos te duran la mitad."},
-	"sure_execution": {"title": "Ejecución certera", "price": 14, "color": Color(1.0, 0.82, 0.35),
-		"text": "Si un ataque pesado deja al enemigo sin vida, lo ejecuta al instante."},
 	"spear_sting": {"title": "Lanza punzante", "price": 10, "color": Color(0.45, 1.0, 0.75),
 		"text": "El enemigo con la lanza clavada recibe un 25 % más de daño."},
 	"air_step": {"title": "Paso en el aire", "price": 12, "color": Color(0.58, 0.89, 1.0),
@@ -88,14 +87,27 @@ var rubies := 0
 var owned := {}
 # slot -> elemento.
 var element_slots := {}
+var heavy_element_cooldowns := {}
 var weapon := DEFAULT_WEAPON
 var focus := FOCUS_MAX
+
+func _physics_process(delta: float) -> void:
+	for slot in heavy_element_cooldowns.keys():
+		var left: float = heavy_element_cooldowns[slot] - delta
+		if left <= 0.0:
+			heavy_element_cooldowns.erase(slot)
+		else:
+			heavy_element_cooldowns[slot] = left
+
+func _is_heavy_proc(element: String, slot: String) -> bool:
+	return slot in ["heavy", "uppercut"] and element in ["electric", "ice"]
 
 func begin_run() -> void:
 	active = true
 	rubies = 0
 	owned.clear()
 	element_slots.clear()
+	heavy_element_cooldowns.clear()
 	weapon = DEFAULT_WEAPON
 	focus = FOCUS_MAX
 	rubies_changed.emit(rubies, 0)
@@ -175,8 +187,12 @@ func _weapon_card(id: String) -> Dictionary:
 func _element_card(element: String, slot: String) -> Dictionary:
 	var data: Dictionary = ELEMENTS[element]
 	var ranged: bool = slot == RANGED_SLOT
+	var description: String = data["text"]
+	if _is_heavy_proc(element, slot):
+		description = ("Aturde y encadena electricidad al conectar." if element == "electric" else "Congela al conectar; un pesado aéreo puede romper el hielo.")
+		description += " Se recarga en %.0f s." % HEAVY_ELEMENT_COOLDOWN
 	return {"key": ("ranged_" if ranged else "") + element, "id": "element", "element": element, "slot": slot,
-		"title": "%s en %s" % [data["title"], RANGED_NAME if ranged else SLOTS[slot]], "text": data["text"], "price": data["price"], "color": data["color"]}
+		"title": "%s en %s" % [data["title"], RANGED_NAME if ranged else SLOTS[slot]], "text": description, "price": data["price"], "color": data["color"]}
 
 func can_take(card: Dictionary) -> bool:
 	# Una carta ya en pantalla puede dejar de valer tras comprar otra: cada tipo de ataque lleva un elemento.
@@ -237,7 +253,18 @@ func strike(enemy: Node2D, slot: String, damage: int, aerial_heavy := false) -> 
 	if status != null and aerial_heavy and status.is_frozen():
 		return status.shatter(damage)
 	var element := element_for(slot)
-	return damage if element.is_empty() else status_of(enemy).apply(element, damage)
+	if element.is_empty():
+		return damage
+	var immediate := _is_heavy_proc(element, slot)
+	if immediate:
+		if heavy_element_cooldowns.has(slot) or enemy.get_meta(&"element", "") == element:
+			return damage
+		status = status_of(enemy)
+		if element == "ice" and (status.ice_cooldown > 0.0 or status.is_frozen()):
+			return damage
+		heavy_element_cooldowns[slot] = HEAVY_ELEMENT_COOLDOWN
+		return status.apply(element, damage, true)
+	return status_of(enemy).apply(element, damage)
 
 func is_speared(enemy: Node2D) -> bool:
 	var player: Node = get_tree().get_first_node_in_group(&"player")

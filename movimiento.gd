@@ -4399,8 +4399,8 @@ func _hit_area(area: Area2D) -> void:
 		if speed_multiplier >= 1.5:
 			_speed_strike_feedback(area, speed_multiplier, damage)
 		area.take_hit(global_position, facing, Upgrades.strike(area, _element_slot(), damage, attack_mode == ATTACK_HEAVY))
-		# Mejora Ejecución certera: si el ataque fuerte lo deja sin vida, lo ejecuta en el acto.
-		if attack_mode in [ATTACK_HEAVY, ATTACK_HEAVY_GROUND, ATTACK_UPPERCUT] and Upgrades.has("sure_execution"):
+		# Ejecución certera (kit base): si el ataque fuerte lo deja sin vida, lo ejecuta en el acto.
+		if attack_mode in [ATTACK_HEAVY, ATTACK_HEAVY_GROUND, ATTACK_UPPERCUT]:
 			var dying_core: Node2D = area.get_node_or_null("RubyCore")
 			if dying_core != null and area.get("current_health") != null and area.current_health <= 0 and dying_core.claim(self):
 				Fx.text(get_parent(), _get_target_center(area) + Vector2(0, -40), "¡EJECUCIÓN CERTERA!", Color(1.0, 0.82, 0.35))
@@ -4861,7 +4861,7 @@ func _queue_execution(core: Node2D, rush := false, from_wrath := false) -> void:
 	execution_from_wrath = from_wrath
 	# Todo núcleo OPEN con vida (lo que antes era un crítico) se resuelve con el critical rush, venga del
 	# heavy, del uppercut, del recall de la lanza o de cualquier otro camino. DYING y el remate final del
-	# guardián siguen siendo ejecuciones directas; Wrath of Nature va por su propio camino (complete_wrath).
+	# guardián siguen siendo ejecuciones directas; Wrath fuerza el Rush de jefe.
 	rush = rush or _core_takes_rush(core)
 	rush_hits = 0 if rush else -1
 	rush_lethal = false
@@ -4932,6 +4932,8 @@ func _rush_tap() -> void:
 	if is_instance_valid(rush_hint):
 		rush_hint.pulse()
 	_rush_strike(rush_hits)
+	if rush_hits >= RUSH_LIMIT or rush_lethal:
+		_finish_execution()
 
 # Cada golpe del machacado baja la vida al instante con un destello dorado. Si el golpe sería letal para un
 # enemigo normal, la secuencia se corta y ese golpe pasa a ser el remate.
@@ -4975,6 +4977,7 @@ func _update_execution(delta: float) -> void:
 	if rush_hits >= 0 and not rush_lethal:
 		if is_instance_valid(rush_hint):
 			rush_hint.progress = progress
+			rush_hint.seconds_left = maxf(duration - execution_elapsed, 0.0)
 			_update_rush_hint()
 		if not Input.is_action_pressed("heavy_attack"):
 			rush_armed = true

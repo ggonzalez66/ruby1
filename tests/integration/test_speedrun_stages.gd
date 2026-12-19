@@ -160,6 +160,14 @@ func _run() -> void:
 			fired = true
 			break
 	check(fired, "la torreta dispara balas al ver a Viridy")
+	var angle_at_first: float = turret.angle
+	check(fired and turret.turret_shots_left == 2 and turret.turret_locked, "primer disparo fija la mira para una ráfaga de tres")
+	for _i in range(22):
+		player.global_position = turret.global_position + Vector2.from_angle(deg_to_rad(turret.aim_angle) + 0.035) * 200.0 + Vector2(0, 40)
+		await frames(1)
+		if turret.turret_shots_left == 0:
+			break
+	check(turret.turret_shots_left == 0 and not turret.turret_locked and is_equal_approx(turret.angle, angle_at_first), "completa la ráfaga sin corregir la mira")
 
 	print("== Uppercut a través de pasarelas")
 	var walk: StaticBody2D = current_scene.get_node("Ascent0")

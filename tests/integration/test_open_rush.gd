@@ -64,6 +64,8 @@ func _run() -> void:
 				await frames(2)
 				Input.action_release("heavy_attack")
 				await frames(5)
+		if taps >= 8:
+			check(player.execution_core == null, "la octava pulsación cierra el Rush sin esperar al reloj")
 		await wait_execution()
 		var loss: int = 100 - boss.current_health
 		check(loss == [19, 25, 40][[0, 3, 12].find(taps)], "OPEN: %d pulsaciones, daño %d, máximo 40" % [taps, loss])

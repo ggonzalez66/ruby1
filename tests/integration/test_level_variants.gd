@@ -197,7 +197,7 @@ func upgrades_and_drones() -> void:
 	await quiet()
 	var p := player()
 	p.global_position = Vector2(1200, -2)
-	upgrades.grant(upgrades._card("sure_execution"))
+	check(not upgrades.CATALOG.has("sure_execution"), "Ejecución certera no ocupa una carta")
 	var target: Area2D = load("res://chaser_dummy.gd").new()
 	current_scene.add_child(target)
 	target.global_position = Vector2(1240, -2)

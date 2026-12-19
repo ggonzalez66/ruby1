@@ -13,6 +13,7 @@ var action := "heavy_attack"
 var hits := 0
 var limit := 8
 var progress := 0.0
+var seconds_left := -1.0
 var clock := 0.0
 var pulse_left := 0.0
 var leaving := false
@@ -101,6 +102,13 @@ func _draw() -> void:
 	var caption_width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	draw_string_outline(font, Vector2(-caption_width * 0.5, 66), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, INK)
 	draw_string(font, Vector2(-caption_width * 0.5, 66), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.85, 0.35))
-	# Tiempo restante del machacado.
+	if leaving:
+		return
+	# Tiempo restante del machacado; no representa vida ni golpes.
+	if seconds_left >= 0.0:
+		var remaining := "%.1f s" % (ceilf(seconds_left * 10.0) / 10.0)
+		var remaining_width := font.get_string_size(remaining, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_string_outline(font, Vector2(-remaining_width * 0.5, 100), remaining, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, INK)
+		draw_string(font, Vector2(-remaining_width * 0.5, 100), remaining, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 	draw_rect(Rect2(-50, 74, 100, 7), INK)
 	draw_rect(Rect2(-49, 75, 98.0 * clampf(1.0 - progress, 0.0, 1.0), 5), Color(1.0, 0.72, 0.28))

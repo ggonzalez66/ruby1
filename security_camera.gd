@@ -7,7 +7,7 @@ extends Area2D
 # Se destruye de un golpe (golpes, lanza o disparos; `hits` impactos): no da rubíes pero sí estilo, y una cámara
 # rota ya no ve, así que romperlas ayuda a mantener el sigilo. Romperla no alerta a los guardias.
 # turret = true: variante torreta. No da la alarma: cuando ve a Viridy la apunta con un láser y le dispara
-# balas de pistola (projectile.gd estilo "bullet", más lentas que las del fusilero para poder esquivarlas o
+# ráfagas de balas de pistola (projectile.gd estilo "bullet", que se pueden esquivar o
 # devolverlas con el rugido). Aguanta dos golpes.
 
 @export var aim_angle := 90.0
@@ -19,13 +19,16 @@ extends Area2D
 @export var alert_duration := 8.0
 @export var hits := 1
 @export var turret := false
-@export var fire_interval := 0.75
-@export var bullet_speed := 1150.0
+@export var fire_interval := 1.15
+@export var bullet_speed := 1750.0
 @export var bullet_damage := 7
 
 const HOUND_SCRIPT := preload("res://hound.gd")
 const PROJECTILE_SCRIPT := preload("res://projectile.gd")
 const TURRET_WINDUP := 0.45
+const TURRET_LOCK_TIME := 0.17
+const TURRET_BURST_GAP := 0.12
+const TURRET_BURST := 3
 const CHASER_SCRIPT := preload("res://chaser_dummy.gd")
 const BODY := Color(0.28, 0.3, 0.34)
 const BODY_LIGHT := Color(0.5, 0.53, 0.58)
@@ -48,6 +51,8 @@ var destroyed := false
 var flash_left := 0.0
 var spark_left := 0.0
 var fire_left := 0.0
+var turret_shots_left := 0
+var turret_locked := false
 
 func _ready() -> void:
 	# Las torretas no cuentan como cámaras (no dan la alarma ni entran en las variantes de cámaras).
@@ -139,21 +144,33 @@ func _physics_process(delta: float) -> void:
 
 func _turret_tick(delta: float, was_spotting: bool) -> void:
 	spotting = _sees_player()
-	if spotting:
-		lock_left = LOCK_TIME
-		if not was_spotting:
-			Sfx.play("enemy_charge", -2.0, 1.6)
-			fire_left = TURRET_WINDUP
-		angle = lerp_angle(angle, (_target_point() - global_position).angle(), minf(TRACK_SPEED * 2.5 * delta, 1.0))
-		fire_left -= delta
-		if fire_left <= 0.0:
-			fire_left = fire_interval
-			_fire()
-	else:
+	if not spotting:
+		turret_shots_left = 0
+		turret_locked = false
 		lock_left = maxf(lock_left - delta, 0.0)
 		if lock_left <= 0.0:
 			var sweep_angle := deg_to_rad(aim_angle + sweep * sin(time * TAU / period))
 			angle = lerp_angle(angle, sweep_angle, minf(TRACK_SPEED * delta, 1.0))
+		return
+	lock_left = LOCK_TIME
+	if not was_spotting:
+		Sfx.play("enemy_charge", -2.0, 1.6)
+		fire_left = TURRET_WINDUP
+	fire_left -= delta
+	if not turret_locked:
+		angle = lerp_angle(angle, (_target_point() - global_position).angle(), minf(TRACK_SPEED * 2.5 * delta, 1.0))
+		turret_locked = fire_left <= TURRET_LOCK_TIME
+	if fire_left > 0.0:
+		return
+	if turret_shots_left == 0:
+		turret_shots_left = TURRET_BURST
+	_fire()
+	turret_shots_left -= 1
+	if turret_shots_left > 0:
+		fire_left = TURRET_BURST_GAP
+	else:
+		fire_left = fire_interval
+		turret_locked = false
 
 func _fire() -> void:
 	var direction := Vector2.from_angle(angle)
@@ -217,7 +234,7 @@ func _draw() -> void:
 	if active and turret:
 		if spotting:
 			# Mira láser hacia Viridy.
-			draw_line(direction * 30.0, direction * view_range, Color(1.0, 0.15, 0.1, 0.55), 2.0)
+			draw_line(direction * 30.0, direction * view_range, Color(1.0, 0.55, 0.22, 0.9) if turret_locked else Color(1.0, 0.15, 0.1, 0.55), 3.0 if turret_locked else 2.0)
 		else:
 			draw_colored_polygon(cone, Color(1.0, 0.4, 0.2, 0.07))
 	elif active:

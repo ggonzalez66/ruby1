@@ -59,6 +59,43 @@ var parry_lock := 0.0
 var dash_passers: Array[Node2D] = []
 # Prensa: plataforma de la cabeza.
 var top_platform: AnimatableBody2D
+var broken_emitters := 0
+
+class FenceEmitter extends Area2D:
+	var destroyed := false
+
+	func deflect_by_attack(_attacker: Node, aerial_heavy: bool) -> bool:
+		if not aerial_heavy or destroyed:
+			return false
+		destroyed = true
+		set_deferred("monitorable", false)
+		get_parent()._break_emitter(position)
+		return true
+
+func _break_emitter(at: Vector2) -> void:
+	broken_emitters |= 1 if at.x < 0.0 else 2
+	Fx.impact(get_parent(), to_global(at), Fx.SILVER, 1.3)
+	Fx.zap(get_parent(), to_global(at), ARC, 0.65)
+	Sfx.play("guard_break", -2.0, 1.25)
+	if broken_emitters == 3:
+		shape.set_deferred("disabled", true)
+	queue_redraw()
+
+func _build_emitters() -> void:
+	for side in [-1.0, 1.0]:
+		var lamp := FenceEmitter.new()
+		lamp.name = "EmitterLeft" if side < 0.0 else "EmitterRight"
+		lamp.position = Vector2(side * size.x * 0.5, -size.y - 12.0)
+		lamp.collision_layer = 8
+		lamp.collision_mask = 0
+		lamp.monitoring = false
+		var collision := CollisionShape2D.new()
+		var target := CircleShape2D.new()
+		target.radius = 20.0
+		collision.shape = target
+		lamp.add_child(collision)
+		add_child(lamp)
+
 
 func _ready() -> void:
 	add_to_group(&"factory_hazards")
@@ -79,6 +116,8 @@ func _ready() -> void:
 		saw_dir = 1.0 if cos(phase * TAU / maxf(period, 0.1)) >= 0.0 else -1.0
 	elif kind == "crusher":
 		_build_top_platform()
+	elif kind == "laser":
+		_build_emitters()
 	_update_shape()
 
 func _build_top_platform() -> void:
@@ -103,12 +142,16 @@ func cycle() -> float:
 	return fposmod(clock, period)
 
 func is_warning() -> bool:
+	if kind == "laser" and broken_emitters == 3:
+		return false
 	if kind == "steam":
 		return false
 	var t := cycle()
 	return t < warn_time
 
 func is_active() -> bool:
+	if kind == "laser" and broken_emitters == 3:
+		return false
 	if kind == "saw":
 		return true
 	if kind == "steam":
@@ -310,7 +353,10 @@ func _draw_laser() -> void:
 	var half := size.x * 0.5
 	for x in [-half, half]:
 		draw_rect(Rect2(x - 8, -size.y - 12, 16, size.y + 12), STEEL_DARK)
-		draw_circle(Vector2(x, -size.y - 12), 9, ARC if is_active() else (WARN if is_warning() else STEEL))
+		var broken := (broken_emitters & (1 if x < 0.0 else 2)) != 0
+		draw_circle(Vector2(x, -size.y - 12), 9, STEEL_DARK if broken else ARC)
+		if not broken:
+			draw_arc(Vector2(x, -size.y - 12), 13, 0.0, TAU, 16, Color(ARC, 0.52), 2.0, true)
 	if is_active():
 		for line in range(4):
 			var y := -size.y * (0.15 + 0.23 * line)
