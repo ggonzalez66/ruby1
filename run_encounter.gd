@@ -115,7 +115,7 @@ static func extractors_for_depth(depth_value: int, slots: int) -> int:
 func _stage_rng(salt: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	if RunState.active:
-		rng.seed = hash([RunState.map_seed, RunState.current, int(stage), RunState.fights_cleared, salt])
+		rng.seed = hash([RunState.map_seed, RunState.current, int(stage), RunState.stage_seed_depth(), salt])
 	elif layout_variants:
 		rng.randomize()
 	else:

@@ -160,7 +160,8 @@ func _draw() -> void:
 func _draw_cell(cell: Vector2i) -> void:
 	var center := cell_position(cell)
 	var kind: String = RunState.cell_type(cell)
-	var visited: bool = RunState.visited.has(cell) and cell != RunState.current
+	var seen: Dictionary = RunState.return_visited if RunState.returning else RunState.visited
+	var visited: bool = seen.has(cell) and cell != RunState.current
 	var available: bool = cell in moves
 	var fill: Color = TYPE_COLORS.get(kind, Color.GRAY)
 	if kind == "fight":
@@ -187,6 +188,8 @@ func _draw_cell(cell: Vector2i) -> void:
 			draw_fountain_icon(self, center, RADIUS * 0.55, icon_alpha)
 		"shop":
 			draw_fox_icon(self, center, RADIUS * 0.55, icon_alpha)
+	if RunState.returning and RunState.visited.has(cell) and kind != "start":
+		draw_circle(center + Vector2(0.0, 26.0), 3.5, Color("ffc887"))
 	if visited and kind != "start":
 		draw_line(center + Vector2(-14, -14), center + Vector2(14, 14), Color(0.9, 0.95, 0.85, 0.35), 3.0)
 		draw_line(center + Vector2(14, -14), center + Vector2(-14, 14), Color(0.9, 0.95, 0.85, 0.35), 3.0)
@@ -233,8 +236,8 @@ func _draw_mother_tree(base: Vector2) -> void:
 
 func _draw_token(at: Vector2) -> void:
 	# Viridy (su primer frame de reposo) sobre una base de jade.
-	draw_circle(at + Vector2(0, 12), 20.0, Color(0.1, 0.25, 0.15, 0.8))
-	draw_arc(at + Vector2(0, 12), 20.0, 0, TAU, 24, Color(0.5, 1.0, 0.6), 2.0)
+	draw_circle(at + Vector2(0, 12), 20.0, Color("642b2b") if RunState.returning else Color(0.1, 0.25, 0.15, 0.8))
+	draw_arc(at + Vector2(0, 12), 20.0, 0, TAU, 24, Color("ff7863") if RunState.returning else Color(0.5, 1.0, 0.6), 2.0)
 	var height := 62.0
 	var width := height * IDLE_REGION.size.x / IDLE_REGION.size.y
 	draw_texture_rect_region(IDLE_SHEET, Rect2(at + Vector2(-width * 0.5, -height + 22.0), Vector2(width, height)), IDLE_REGION)
@@ -353,13 +356,19 @@ func _refresh_ui() -> void:
 	health_bar.value = health
 	health_label.text = "Vida: %d / %d" % [health, RunState.max_health]
 	info_label.text = "Rubíes: %d\nEnfrentamientos superados: %d" % [Upgrades.rubies, RunState.fights_cleared]
+	if RunState.returning:
+		info_label.text = "LEÓN ROJO · VUELTA\nPaneles de vuelta: %d\nPunto dorado: ruta de ida" % (RunState.return_visited.size() - 1)
 	upgrades_label.text = _owned_text()
 	if selected == Vector2i(-1, -1):
 		selection_label.text = "No hay camino disponible"
 	else:
 		var kind: String = RunState.cell_type(selected)
 		var text: String = RunState.TYPE_NAMES.get(kind, kind)
-		if kind == "fight":
+		if RunState.returning and kind == "fight":
+			text = "Fábrica · Peligros y guardias\nDe la antena hacia el exterior"
+		elif RunState.returning and kind == "start":
+			text = "Árbol Madre · Devuelve el Ruby1"
+		elif kind == "fight":
 			text = "Fábrica · Combate %d\n%s" % [RunState.depth(), RunState.TACTICS[RunState.zone(selected.y)]]
 		elif kind == "tower":
 			text += " · los tres guardianes"

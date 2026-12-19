@@ -14,6 +14,7 @@ func _ready() -> void:
 	player.facing = -1
 	player._update_facing_visual()
 	player.respawned.connect(_face_exit)
+	player.died.connect(_on_player_died)
 	var camera: Camera2D = player.get_node("Camera2D")
 	camera.limit_left = 0
 	camera.limit_right = 3460
@@ -37,7 +38,8 @@ func _face_exit() -> void:
 	player._update_facing_visual()
 
 func _exit_tree() -> void:
-	Ferocity.set_ruby_return(false)
+	if not RunState.returning:
+		Ferocity.set_ruby_return(false)
 
 func _physics_process(delta: float) -> void:
 	if finished:
@@ -46,7 +48,15 @@ func _physics_process(delta: float) -> void:
 	_update_status()
 
 func _update_status() -> void:
-	status.text = "LEÓN ROJO   ·   ← ÁRBOL MADRE   ·   %.2f s" % elapsed
+	status.text = "LEÓN ROJO   ·   ← ÁRBOL MADRE   ·   %.2f s" % (RunState.return_elapsed if RunState.returning else elapsed)
+
+func _on_player_died() -> void:
+	if not RunState.active or not RunState.returning or finished:
+		return
+	finished = true
+	await get_tree().create_timer(1.3, true, false, true).timeout
+	if RunState.active and RunState.returning:
+		RunState.show_defeat($DemoComplete)
 
 func _on_exit(body: Node2D) -> void:
 	if body != player or player.dead or finished:
@@ -56,8 +66,7 @@ func _on_exit(body: Node2D) -> void:
 	status.hide()
 	var screen: Node = $DemoComplete
 	if RunState.active:
-		# Fin del juego: la cinemática de devolver el Ruby1 al Árbol Madre (con el tiempo de la vuelta).
-		RunState.go_to_ending({"return_time": elapsed, "shortcut": used_shortcut})
+		RunState.finish_return_prologue.call_deferred(used_shortcut)
 		return
 	screen.title_text = "¡VUELTA COMPLETADA!"
 	screen.title_label.text = screen.title_text

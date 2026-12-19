@@ -70,6 +70,12 @@ var cells := {}
 var visited := {}
 # Las variantes de ida se conservan por panel, no por posición en el mazo.
 var outbound_layouts := {}
+var outbound_depths := {}
+var returning := false
+var return_visited := {}
+var return_phase := -1
+var return_elapsed := 0.0
+var return_shortcut := false
 var current := Vector2i(3, 0)
 var fights_cleared := 0
 # Resultado de la carrera al Ruby contra el León Blanco (sun_race.gd): tiempo, si ganaste y la vida.
@@ -104,6 +110,7 @@ func _ready() -> void:
 # ---------- Ciclo de la run
 
 func start_run(seed_value: int = -1) -> void:
+	_clear_return()
 	# Al salir del Árbol Madre: estadísticas, estilo y mejoras desde cero y un mapa nuevo.
 	Stats.reset()
 	Ferocity.reset()
@@ -127,6 +134,7 @@ func abort_run() -> void:
 	active = false
 	finished = false
 	Upgrades.end_run()
+	_clear_return()
 
 func generate_map(seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -134,6 +142,7 @@ func generate_map(seed_value: int) -> void:
 	cells.clear()
 	visited.clear()
 	outbound_layouts.clear()
+	outbound_depths.clear()
 	for row in range(ROWS.size()):
 		for column in range(ROWS[row][0], ROWS[row][1] + 1):
 			cells[Vector2i(column, row)] = FIGHT
@@ -185,6 +194,8 @@ func available_moves() -> Array:
 	# Se avanza a un hexágono vecino sin visitar, hacia arriba o de lado (nunca hacia abajo), y solo si
 	# desde él la Torre sigue alcanzable: nunca hay callejones sin salida.
 	var moves := []
+	if active and returning:
+		return return_moves(current, return_visited)
 	if not active or current == TOWER_CELL:
 		return moves
 	for cell in neighbors(current):
@@ -243,8 +254,11 @@ func _tower_reachable(from: Vector2i) -> bool:
 	return false
 
 func enter(cell: Vector2i) -> bool:
-	if not cell in available_moves():
+	if changing or not cell in available_moves():
 		return false
+	if returning:
+		_enter_return_panel(cell)
+		return true
 	current = cell
 	visited[cell] = true
 	map_changed.emit()
@@ -252,6 +266,7 @@ func enter(cell: Vector2i) -> bool:
 		FIGHT:
 			_pick_fight_layout()
 			outbound_layouts[cell] = fight_layout.duplicate()
+			outbound_depths[cell] = fights_cleared
 			change_scene(fight_scene(0))
 		FOUNTAIN:
 			change_scene(FOUNTAIN_SCENE)
@@ -324,8 +339,71 @@ func go_to_lion_duel() -> void:
 func go_to_red_return() -> void:
 	if not active or finished or changing:
 		return
+	returning = true
+	return_visited = {TOWER_CELL: true}
+	return_phase = -1
+	return_elapsed = 0.0
+	current = TOWER_CELL
+	Ferocity.set_ruby_return(true)
 	fade_rect.color = Color(1.0, 0.84, 0.81, 1.0)
 	change_scene(RED_RETURN_SCENE, false)
+
+func _process(delta: float) -> void:
+	if active and returning and not get_tree().paused:
+		return_elapsed += delta
+
+func _clear_return() -> void:
+	returning = false
+	return_visited.clear()
+	return_phase = -1
+	return_elapsed = 0.0
+	return_shortcut = false
+	Ferocity.set_ruby_return(false)
+
+func finish_return_prologue(shortcut: bool) -> void:
+	if not active or not returning or changing:
+		return
+	return_shortcut = shortcut
+	return_to_map()
+
+func _enter_return_panel(cell: Vector2i) -> void:
+	current = cell
+	return_visited[cell] = true
+	map_changed.emit()
+	match cell_type(cell):
+		START:
+			go_to_ending({"return_time": return_elapsed, "shortcut": return_shortcut, "return_panels": return_visited.size() - 1})
+		FIGHT:
+			fight_layout = return_layout_for(cell)
+			_enter_reverse_stage(FIGHT_VARIANTS.size() - 1)
+		FOUNTAIN:
+			change_scene(FOUNTAIN_SCENE)
+		SHOP:
+			change_scene(SHOP_SCENE)
+
+func _enter_reverse_stage(phase: int) -> void:
+	return_phase = phase
+	Ferocity.return_wrath_used = false
+	change_scene(_reverse_scene(fight_scene(phase)))
+
+func _reverse_scene(path: String) -> String:
+	return path.replace(".tscn", "_rev.tscn")
+
+func stage_seed_depth() -> int:
+	return int(outbound_depths.get(current, fights_cleared)) if returning else fights_cleared
+
+func _finish_reverse_stage(room: Node) -> void:
+	if not active or not returning or changing or return_phase < 0 or room != get_tree().current_scene:
+		return
+	var player := room.get_node_or_null("Playerr")
+	if player == null or player.dead:
+		return
+	if return_phase > 0:
+		_enter_reverse_stage(return_phase - 1)
+	else:
+		return_phase = -1
+		return_to_map()
+
 
 func go_to_ending(extra: Dictionary = {}) -> void:
 	# Al salir de la vuelta del León Rojo: se guarda el resumen, se cierra la run y, en el Árbol Madre,
@@ -352,6 +430,8 @@ func show_defeat(screen: Node) -> void:
 	screen.title_text = "FIN DE LA RUN"
 	screen.title_label.text = screen.title_text
 	screen.message_text = "Enfrentamientos superados: %d · Hexágonos recorridos: %d" % [fights_cleared, visited.size() - 1]
+	if returning:
+		screen.message_text += "\nVuelta del León Rojo: %.2f s · Paneles: %d" % [return_elapsed, return_visited.size() - 1]
 	screen.show_custom_buttons([["Volver al Árbol Madre", return_to_hub], ["Menú principal", go_to_main_menu]])
 	abort_run()
 	screen.show_results()
@@ -367,12 +447,21 @@ func go_to_main_menu() -> void:
 # ---------- Viridy entre escenas
 
 func in_run_scene(node: Node) -> bool:
-	return active and node != null and node.scene_file_path in RUN_SCENES
+	return active and node != null and (node.scene_file_path in RUN_SCENES or (returning and return_phase >= 0 and node.scene_file_path == _reverse_scene(fight_scene(return_phase))))
 
 func attach_player(player: Node) -> void:
 	# Lo llama cada Viridy al entrar al árbol: en una escena de la run recupera la vida guardada.
 	if not is_instance_valid(player) or not in_run_scene(player.get_parent()):
 		return
+	if returning:
+		player.charge_glow_material.set_shader_parameter("ruby_amount", 1.0)
+		if return_phase >= 0:
+			player.facing = -1
+			player._update_facing_visual()
+			var scene: Node = player.get_parent()
+			var exit := scene.get_node_or_null("ReturnExit")
+			if exit != null:
+				exit.reached.connect(_finish_reverse_stage.bind(scene), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	max_health = player.max_health
 	if health > 0:
 		player.current_health = mini(health, player.max_health)

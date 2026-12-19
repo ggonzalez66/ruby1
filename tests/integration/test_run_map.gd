@@ -325,7 +325,41 @@ func _run() -> void:
 	check(await wait_scene(state.RED_RETURN_SCENE, 900), "fundirse con el Ruby1 lleva a la vuelta del León Rojo")
 	await frames(10)
 	current_scene._on_exit(player())
-	check(await wait_scene(state.HUB_SCENE, 600), "salir de la vuelta lleva al Árbol Madre")
+	check(await wait_scene(state.MAP_SCENE, 600), "la salida de la Torre abre el mapa de vuelta")
+	check(state.returning and state.current == state.TOWER_CELL, "la vuelta parte desde la Torre")
+	# Reserva un trayecto de la prueba, sin esperar al combate de cada fábrica.
+	while state.cell_type(state.current) != state.START:
+		var moves: Array = state.available_moves()
+		if moves.is_empty():
+			break
+		moves.sort_custom(func(a, b): return a.y < b.y)
+		var target_panel: Vector2i = moves[0]
+		var kind: String = state.cell_type(target_panel)
+		check(state.enter(target_panel), "elige panel de vuelta %s" % target_panel)
+		if kind == state.START:
+			break
+		if kind == state.FIGHT:
+			var hp: int = state.stored_health()
+			for phase in [2, 1, 0]:
+				var reverse: String = state._reverse_scene(state.fight_scene(phase))
+				if not await wait_scene(reverse, 600):
+					check(false, "carga " + reverse)
+					quit(1)
+					return
+				await frames(3)
+				check(player().current_health == hp and root.get_node("Ferocity").rank == 6, "vuelta conserva vida y SSS")
+				var exit: Node2D = current_scene.get_node("ReturnExit")
+				player().global_position = exit.global_position + Vector2(0, -4)
+				player().velocity = Vector2.ZERO
+		else:
+			var station: String = state.FOUNTAIN_SCENE if kind == state.FOUNTAIN else state.SHOP_SCENE
+			await wait_scene(station, 600)
+			state.return_to_map()
+		if not await wait_scene(state.MAP_SCENE, 600):
+			check(false, "la fábrica o estación devuelve al mapa")
+			quit(1)
+			return
+	check(await wait_scene(state.HUB_SCENE, 600), "el panel inicial de la vuelta lleva al Árbol Madre")
 	await frames(10)
 	var ending: Node = get_first_node_in_group(&"ending_cinematic")
 	check(ending != null and not state.active, "con la cinemática del Ruby1 y la run cerrada")

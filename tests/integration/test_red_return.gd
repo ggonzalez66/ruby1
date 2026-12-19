@@ -14,7 +14,7 @@ func _run() -> void:
 	create_timer(28.0, true, false, true).timeout.connect(func(): quit(1))
 	var state := root.get_node("RunState")
 	var style := root.get_node("Ferocity")
-	state.active = true
+	state.start_run(8)
 	state.health = 46
 	state.go_to_red_return()
 	await scene_changed
@@ -45,20 +45,25 @@ func _run() -> void:
 	p.global_position = Vector2(105, -2)
 	p.velocity = Vector2.ZERO
 	var rifleman_alive: bool = room.get_node("Rifleman").current_health > 0
-	var result_time := -1.0
-	for i in range(8):
-		await physics_frame
-		if is_instance_valid(room) and room.finished and result_time < 0.0:
-			result_time = room.elapsed
-	check(result_time >= 0.0 and not state.active and rifleman_alive, "la salida termina la vuelta con el fusilero vivo")
-	# En la run, salir lleva a la cinemática del Árbol Madre con el tiempo de la vuelta (que ya no corre).
-	for i in range(120):
+	for i in range(180):
 		await process_frame
-		if current_scene != null and current_scene.scene_file_path == state.HUB_SCENE:
+		if current_scene != null and current_scene.scene_file_path == state.MAP_SCENE:
 			break
-	var ending: Node = get_first_node_in_group(&"ending_cinematic")
-	check(ending != null and is_equal_approx(float(ending.summary.get("return_time", -1.0)), result_time), "el Árbol Madre recibe el tiempo de la vuelta (%.2f s)" % result_time)
-	ending.finish()
+	check(current_scene != null and current_scene.scene_file_path == state.MAP_SCENE and rifleman_alive,
+		"la salida al mapa no bloquea por el fusilero")
+	check(state.active and state.returning and state.return_shortcut and state.return_elapsed > 0.0, "la vuelta conserva el atajo, el reloj y la run")
+	var panel: Vector2i = state.available_moves()[0]
+	state.cells[panel] = state.FIGHT
+	state.enter(panel)
+	await scene_changed
+	await physics_frame
+	var reversed_player: CharacterBody2D = current_scene.get_node("Playerr")
+	reversed_player.invulnerability_timer = 0.0
+	reversed_player.take_damage(9999, reversed_player.global_position)
+	var deadline := Time.get_ticks_msec() + 6000
+	while state.active and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(reversed_player.dead and not state.active and not state.returning, "morir en una fábrica de vuelta acaba la run")
 	paused = false
 	change_scene_to_file("res://main_menu.tscn")
 	await scene_changed
