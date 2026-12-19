@@ -346,6 +346,7 @@ const DAMAGE_UPPERCUT := 3
 @export var claw_start_angle_degrees := -80.0
 @export var claw_end_angle_degrees := 65.0
 @export var charged_attack_cooldown := 0.5
+@export var dash_attack_cooldown := 0.38
 # El ataque en carrera (dash attack) no se puede repetir hasta pasado este tiempo desde que empezó.
 @export var running_attack_cooldown := 0.95
 @export var charged_ground_duration := 0.22
@@ -3543,7 +3544,7 @@ func _start_ground_charged_attack() -> void:
 	Sfx.play("dash_attack")
 	_consume_riposte()
 	attack_timer = charged_ground_duration
-	attack_cooldown_timer = charged_attack_cooldown
+	attack_cooldown_timer = maxf(dash_attack_cooldown, charged_ground_duration)
 	attack_targets_hit.clear()
 	velocity.x = facing * charged_ground_lunge_speed
 	velocity.y = 0.0
@@ -3651,7 +3652,7 @@ func _start_light_charged_air_attack() -> void:
 	Sfx.play("dash_attack")
 	_consume_riposte()
 	attack_timer = charged_ground_duration
-	attack_cooldown_timer = charged_attack_cooldown
+	attack_cooldown_timer = maxf(dash_attack_cooldown, charged_ground_duration)
 	attack_targets_hit.clear()
 	velocity.x = facing * charged_ground_lunge_speed
 	velocity.y = 0.0
