@@ -1,0 +1,294 @@
+[gd_scene load_steps=20 format=3]
+
+[ext_resource type="PackedScene" uid="uid://b50evv40bm1pk" path="res://playerr.tscn" id="1_player"]
+[ext_resource type="PackedScene" uid="uid://dhdb26xjccjmn" path="res://training_dummy.tscn" id="2_dummy"]
+[ext_resource type="PackedScene" path="res://sun_enemy.tscn" id="3_sun"]
+[ext_resource type="Script" path="res://jungle_background.gd" id="4_jungle"]
+[ext_resource type="Script" path="res://hud.gd" id="5_hud"]
+[ext_resource type="Script" path="res://music_player.gd" id="6_music"]
+[ext_resource type="Script" path="res://pause_menu.gd" id="7_pause"]
+[ext_resource type="Script" path="res://hazard.gd" id="8_hazard"]
+[ext_resource type="Script" path="res://checkpoint.gd" id="9_checkpoint"]
+[ext_resource type="Script" path="res://boss_spawner.gd" id="10_spawner"]
+[ext_resource type="Script" path="res://demo_complete.gd" id="11_demo"]
+[ext_resource type="Script" path="res://chaser_dummy.gd" id="12_chaser"]
+[ext_resource type="Script" path="res://platform.gd" id="13_platform"]
+[ext_resource type="Script" path="res://tutorial_sign.gd" id="14_sign"]
+[ext_resource type="Script" path="res://factory_decor.gd" id="21_decor"]
+[ext_resource type="Script" path="res://breakable_gate.gd" id="25_gate"]
+[ext_resource type="Script" path="res://rooftop_antenna.gd" id="28_antenna"]
+[ext_resource type="Script" path="res://return_exit.gd" id="29_return_exit"]
+[ext_resource type="Script" path="res://run_encounter.gd" id="20_run_director"]
+
+[node name="Main" type="Node2D"]
+
+[node name="FactoryDecor" type="Node2D" parent="."]
+script = ExtResource("21_decor")
+mode = "hall"
+area = Rect2(-200, -1700, 4800, 2100)
+
+[node name="BoundaryLeft" type="StaticBody2D" parent="."]
+position = Vector2(-30, -1170)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(60, 3060)
+style = 4
+
+[node name="BoundaryRight" type="StaticBody2D" parent="."]
+position = Vector2(4430, -1170)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(60, 3060)
+style = 4
+
+[node name="BoundaryTop" type="StaticBody2D" parent="."]
+position = Vector2(983.5, -1630)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(2087, 60)
+style = 5
+
+[node name="BoundaryTopEast" type="StaticBody2D" parent="."]
+position = Vector2(3416.5, -1630)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(2087, 60)
+style = 5
+
+[node name="RoofHatch" type="Area2D" parent="."]
+position = Vector2(2200, -1600)
+script = ExtResource("25_gate")
+size = Vector2(346, 60)
+
+[node name="RoofShaftL" type="StaticBody2D" parent="."]
+position = Vector2(2007, -1425)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 350)
+style = 4
+
+[node name="RoofShaftR" type="StaticBody2D" parent="."]
+position = Vector2(2393, -1425)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 350)
+style = 4
+
+[node name="RoofStep1" type="StaticBody2D" parent="."]
+position = Vector2(1850, -1065)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(240, 20)
+style = 5
+one_way = true
+
+[node name="RoofStep2" type="StaticBody2D" parent="."]
+position = Vector2(2200, -1230)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(300, 20)
+style = 5
+one_way = true
+
+[node name="RooftopAntenna" type="Area2D" parent="."]
+position = Vector2(3700, -1660)
+script = ExtResource("28_antenna")
+active = false
+
+[node name="RoofVentBox" type="StaticBody2D" parent="."]
+position = Vector2(3000, -1720)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(200, 120)
+style = 5
+
+[node name="RoofLedge" type="StaticBody2D" parent="."]
+position = Vector2(700, -1840)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(400, 20)
+style = 5
+one_way = true
+
+[node name="ReturnExit" type="Area2D" parent="."]
+position = Vector2(200, 0)
+script = ExtResource("29_return_exit")
+size = Vector2(160, 300)
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(2200, 150)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(4400, 300)
+style = 5
+
+[node name="TitleArena" type="Label" parent="."]
+offset_left = 140
+offset_top = -460
+offset_right = 1040
+offset_bottom = -400
+theme_override_colors/font_color = Color(1, 0.88, 0.55, 0.55)
+theme_override_colors/font_outline_color = Color(0.05, 0.08, 0.05, 0.6)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 34
+text = "LA FÁBRICA · EL GUARDIÁN"
+
+[node name="DeckLeft" type="StaticBody2D" parent="."]
+position = Vector2(768, -440)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(764, 40)
+style = 5
+
+[node name="DeckRight" type="StaticBody2D" parent="."]
+position = Vector2(3632, -440)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(764, 40)
+style = 5
+
+[node name="ShaftPillarLeft" type="StaticBody2D" parent="."]
+position = Vector2(366, -390)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 140)
+style = 4
+
+[node name="ShaftPillarRight" type="StaticBody2D" parent="."]
+position = Vector2(4034, -390)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 140)
+style = 4
+
+[node name="ShaftStepL" type="StaticBody2D" parent="."]
+position = Vector2(190, -220)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(200, 20)
+style = 5
+one_way = true
+
+[node name="ShaftStepR" type="StaticBody2D" parent="."]
+position = Vector2(4210, -220)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(200, 20)
+style = 5
+one_way = true
+
+[node name="PlatLowL" type="StaticBody2D" parent="."]
+position = Vector2(1410, -190)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(220, 20)
+style = 5
+one_way = true
+
+[node name="PlatLowR" type="StaticBody2D" parent="."]
+position = Vector2(2990, -190)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(220, 20)
+style = 5
+one_way = true
+
+[node name="Bridge" type="StaticBody2D" parent="."]
+position = Vector2(2200, -880)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(1400, 40)
+style = 5
+
+[node name="BridgePillarL" type="StaticBody2D" parent="."]
+position = Vector2(1520, -790)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 140)
+style = 4
+
+[node name="BridgePillarR" type="StaticBody2D" parent="."]
+position = Vector2(2880, -790)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(40, 140)
+style = 4
+
+[node name="BridgeStepL" type="StaticBody2D" parent="."]
+position = Vector2(1300, -670)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(220, 20)
+style = 5
+one_way = true
+
+[node name="BridgeStepR" type="StaticBody2D" parent="."]
+position = Vector2(3100, -670)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(220, 20)
+style = 5
+one_way = true
+
+[node name="PerchGround" type="Marker2D" parent="."]
+position = Vector2(2200, 0)
+metadata/boss_perch = true
+metadata/min_x = 300
+metadata/max_x = 4200
+
+[node name="PerchDeckLeft" type="Marker2D" parent="."]
+position = Vector2(760, -460)
+metadata/boss_perch = true
+metadata/min_x = 440
+metadata/max_x = 1100
+
+[node name="PerchDeckRight" type="Marker2D" parent="."]
+position = Vector2(3640, -460)
+metadata/boss_perch = true
+metadata/min_x = 3300
+metadata/max_x = 3960
+
+[node name="PerchBridge" type="Marker2D" parent="."]
+position = Vector2(2200, -900)
+metadata/boss_perch = true
+metadata/min_x = 1600
+metadata/max_x = 2800
+
+[node name="BossSpawner" type="Node2D" parent="."]
+script = ExtResource("10_spawner")
+spawn_point = Vector2(2904, 0)
+arena_min_x = 300
+arena_max_x = 4200
+forced_boss = 4
+factory_roster = true
+trio_chance = 0
+auto_spawn = false
+entry_from_left = true
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="RunDirector" type="Node2D" parent="."]
+script = ExtResource("20_run_director")
+spawns_path = NodePath("../Spawns")
+stage = 2
+return_trip = true
+
+[node name="Playerr" parent="." instance=ExtResource("1_player")]
+position = Vector2(3500, -1662)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("5_hud")
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+process_mode = 3
+script = ExtResource("6_music")
+volume_db = -6.0
+bus = &"Music"
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("7_pause")
+
+[node name="DemoComplete" type="CanvasLayer" parent="."]
+script = ExtResource("11_demo")
+title_text = "RUN"
+final_screen = true

@@ -51,6 +51,19 @@ def snap_spawn(spawn, surfaces, solids):
     return spawn
 
 
+# Vuelta del León Rojo: las escenas *_rev.tscn usan la misma geometría, pero Viridy arranca donde la ida
+# terminaba (antena / puerta de salida) y hay un ReturnExit en la entrada original. REVERSE se activa mientras
+# se genera una de ellas; LAST_EXIT guarda dónde quedó la salida de la ida para poner ahí al jugador.
+REVERSE = False
+LAST_EXIT = (0, 0)
+
+
+def return_exit(K, x, y, width=160, height=300):
+    script = K.S.ext_res("Script", "res://return_exit.gd", "29_return_exit")
+    K.S.node("ReturnExit", "Area2D", {"position": K.vec(x, y), "script": f'ExtResource("{script}")',
+                                      "size": K.vec(width, height)})
+
+
 def scene(K, director_props, spawns, build, player_x, player_y=-2, background=None):
     """Monta una escena: decorado y bloques (build), Spawns, director y el jugador con la interfaz.
     Los puestos de tierra se ajustan a la superficie real más cercana (las salas tienen canales, fosos y
@@ -89,6 +102,8 @@ def scene(K, director_props, spawns, build, player_x, player_y=-2, background=No
     props = {"script": f'ExtResource("{director}")', "spawns_path": 'NodePath("../Spawns")'}
     props.update(director_props)
     K.S.node("RunDirector", "Node2D", props)
+    if callable(player_x):
+        player_x, player_y = player_x()
     K.player_and_ui(player_x, player_y, {"title_text": '"RUN"', "final_screen": "true"})
 
 
@@ -532,6 +547,10 @@ def braid_stage(K, cfg_or_title, bias=""):
     camera(K, "CameraGate", 2100, -460, 70, 30, 3.8)
     camera(K, "CameraMid", W // 2, high - 190, 95, 40, 4.4)
     camera(K, "CameraDoor", W - 450, -330, 125, 30, 4.2)
+    global LAST_EXIT
+    LAST_EXIT = (W - 450, -2)
+    if REVERSE:
+        return_exit(K, -APPROACH + 260, 0)
     mid_seg = segments[len(segments) // 2]
     camera(K, "TurretMid", mid_seg[0] + 300, high - 230, 100, 40, 4.4, turret=True)
     return high
@@ -699,6 +718,10 @@ def indoor_stage(K, theme):
     exit_x = 260 if cfg["exit_left"] else W - 260
     top_floor = tower.G(INDOOR_FLOORS)
     door(K, "BossDoor", exit_x, top_floor, "GUARDIÁN →")
+    global LAST_EXIT
+    LAST_EXIT = (exit_x, top_floor - 2)
+    if REVERSE:
+        return_exit(K, 160, 0)
     camera(K, "CameraEntrance", 420, -372, 60, 25, 3.8)
     # Cámara del piso 1 bajo el tramo de losa más largo del piso 2 (la losa tapa su visión hacia arriba).
     slab_spans, last = [], 0
@@ -752,7 +775,8 @@ def build_arena(K, tower_top):
         hatch_half = 173
         K.block("BoundaryTop", -60, cx - hatch_half, ROOF_Y, -1600, top_style)
         K.block("BoundaryTopEast", cx + hatch_half, W + 60, ROOF_Y, -1600, top_style)
-        gate(K, "RoofHatch", cx, -1600, height=-ROOF_Y - 1600, width=hatch_half * 2, locked=True)
+        # En la vuelta la escotilla está abierta (rompible de un golpe) para bajar desde la antena.
+        gate(K, "RoofHatch", cx, -1600, height=-ROOF_Y - 1600, width=hatch_half * 2, locked=not REVERSE)
         # Pozo de walljumps bajo la escotilla y escalones desde el puente.
         K.block("RoofShaftL", cx - hatch_half - 40, cx - hatch_half, -1600, -1250, K.CLIMB_WALL)
         K.block("RoofShaftR", cx + hatch_half, cx + hatch_half + 40, -1600, -1250, K.CLIMB_WALL)
@@ -764,6 +788,10 @@ def build_arena(K, tower_top):
                                               "active": "false"})
         K.block("RoofVentBox", cx + 700, cx + 900, ROOF_Y - 120, ROOF_Y, K.METAL)
         K.catwalk("RoofLedge", 500, 900, ROOF_Y - 190)
+        global LAST_EXIT
+        LAST_EXIT = (W - 900, ROOF_Y - 2)
+        if REVERSE:
+            return_exit(K, 200, 0)
     else:
         K.block("BoundaryTop", -60, W + 60, -1660, -1600, top_style)
     K.block("Ground", 0, W, 0, 300, style_ground)
@@ -838,14 +866,24 @@ def main():
         ("factory_boss.tscn", build_boss, [], {"stage": "2", "spawner_path": 'NodePath("../BossSpawner")', "right_portal_x": f"{ARENA_WIDTH - 250}"}, 200, None),
         ("tower_finale.tscn", build_tower, [], {"stage": "3", "spawner_path": 'NodePath("../BossSpawner")', "sun_position": K_vec(ARENA_WIDTH - 450, 0)}, 200, None),
     ]
-    import sys
+    # Vuelta del León Rojo: misma sala al revés para cada afuera, interior y la arena del guardián.
+    reverse_jobs = []
     for filename, build, spawns, props, player_x, background in jobs:
+        if filename.startswith(("factory_outdoor", "factory_indoor", "factory_boss")):
+            rev_props = {"stage": props["stage"], "return_trip": "true"}
+            reverse_jobs.append((filename.replace(".tscn", "_rev.tscn"), build, spawns, rev_props,
+                                 lambda: LAST_EXIT, background))
+    import sys
+    global REVERSE
+    for filename, build, spawns, props, player_x, background in jobs + reverse_jobs:
         if len(sys.argv) > 1 and not any(arg in filename for arg in sys.argv[1:]):
             continue
+        REVERSE = filename.endswith("_rev.tscn")
         K = importlib.reload(level_kit)
         scene(K, props, spawns, build, player_x, background=background)
         K.S.write(K.PROJECT / filename)
         print(filename, "generado con", len(K.S.nodes), "nodos")
+    REVERSE = False
 
 
 def K_vec(x, y):

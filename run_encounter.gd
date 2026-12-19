@@ -39,6 +39,9 @@ const STAGE_NAMES := ["FÁBRICA · AFUERAS", "FÁBRICA · DENTRO", "FÁBRICA · 
 # Afueras trenzadas (factory_braid_*.tscn): "high"/"low" hace que esa ruta convenga en todos los tramos
 # menos uno (pilotos); vacío = la semilla de la run decide tramo a tramo.
 @export var braid_bias := ""
+# Vuelta del León Rojo (factory_*_rev.tscn): se recorre desde la antena o la salida hasta la entrada original.
+# Sin extractores ni guardián: el único objetivo es tocar el ReturnExit (return_exit.gd).
+@export var return_trip := false
 
 var cleared := false
 var exit_door: Node
@@ -152,6 +155,10 @@ func braid_route_favored(segment: int) -> String:
 
 func _setup_extractors() -> void:
 	var slots: Array = get_parent().get_children().filter(func(node): return node.is_in_group(&"extractors"))
+	if return_trip:
+		for slot in slots:
+			slot.set_active(false)
+		return
 	if slots.is_empty() or stage in [Stage.BOSS, Stage.TOWER]:
 		return
 	var rng := RandomNumberGenerator.new()
@@ -221,6 +228,9 @@ func _start_wave() -> void:
 	spawn_grace_left = 0.0
 	stealth.begin_wave()
 	_sync_allies()
+	if return_trip:
+		_start_return()
+		return
 	if stage in [Stage.BOSS, Stage.TOWER]:
 		phase = Phase.BOSS_INTRO
 		phase_timer = boss_intro_time
@@ -263,6 +273,17 @@ func _start_wave() -> void:
 					at.y -= 120.0
 			_spawn_kind(kind, at)
 
+# Vuelta: los guardias de la sala siguen ahí (sin especialistas extra) y la flecha apunta a la entrada.
+func _start_return() -> void:
+	_show_banner("LA VUELTA · %s → ENTRADA" % STAGE_NAMES[stage], Color(1.0, 0.42, 0.32))
+	for marker in _markers():
+		var kind: String = marker.get_meta(&"kind", "")
+		if kind != "bush" and round_number >= int(marker.get_meta(&"min_depth", 1)):
+			_spawn_kind(kind, marker.global_position)
+	var goal: Node2D = get_parent().get_node_or_null("ReturnExit")
+	if goal != null:
+		pointer.point_at(goal, "ENTRADA")
+
 func _spawn_kind(kind: String, at: Vector2) -> void:
 	match kind:
 		"melee":
@@ -299,7 +320,7 @@ func _physics_process(delta: float) -> void:
 	if phase == Phase.WAVE:
 		spawn_grace_left = maxf(spawn_grace_left - delta, 0.0)
 		_call_down_stragglers()
-		if not cleared and (remaining_extractors() == 0 if objective_mode() else _alive_enemies() == 0):
+		if not cleared and not return_trip and (remaining_extractors() == 0 if objective_mode() else _alive_enemies() == 0):
 			_on_area_cleared()
 		return
 	super(delta)
