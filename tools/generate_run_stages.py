@@ -739,6 +739,9 @@ def main():
     for suffix, title, bias in (("a", "AFUERAS TRENZADAS · ALTA", "high"), ("b", "AFUERAS TRENZADAS · BAJA", "low")):
         jobs.append((f"factory_braid_{suffix}.tscn", lambda K, t=title: braid_stage(K, t, ""), braid_spawns(),
                      {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")', "braid_bias": f'"{bias}"'}, -APPROACH + 200, 0.0))
+    # Versión de la run: la semilla de la run decide tramo a tramo qué ruta conviene.
+    jobs.append(("factory_braid.tscn", lambda K: braid_stage(K, "LA FÁBRICA · RUTAS CRUZADAS", ""), braid_spawns(),
+                 {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, -APPROACH + 200, 0.0))
     for theme, suffix in zip("abcdef", ["", "_b", "_c", "_d", "_e", "_f"]):
         start = 160
         jobs.append((f"factory_indoor{suffix}.tscn", lambda K, t=theme: indoor_stage(K, t), indoor_spawns(theme),

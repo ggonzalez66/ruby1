@@ -145,6 +145,8 @@ func _run() -> void:
 	await frames(2)
 	var hurt_health: int = player().current_health
 	check(state.health == hurt_health and hurt_health < player().max_health, "la run guarda la vida (%d)" % hurt_health)
+	# Que un peligro o una torreta de la sala no cambie la vida mientras la prueba espera.
+	player().invulnerability_timer = 999.0
 	player().global_position = door.global_position + Vector2(0, -4)
 	await frames(10)
 	check(current_scene.scene_file_path == "res://factory_outdoor.tscn", "con la puerta cerrada no se entra")
