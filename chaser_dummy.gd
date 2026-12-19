@@ -266,14 +266,20 @@ func _start_telegraph() -> void:
 	warning_label.visible = true
 
 # Dibujar sobre el propio aviso lo oculta también al interrumpir, lanzar o reiniciar.
-func _draw_reach() -> void:
-	var start := Vector2(0, -6)
-	var tip := start + Vector2(facing * (lunge_left + attack_reach), 0)
-	var wall := terrain_ray(global_position + start, global_position + tip)
+func _reach_warning_segment() -> PackedVector2Array:
+	# La guía horizontal nace a la altura del brazo/arma, no cerca del suelo.
+	var origin := to_global(Vector2(0.0, arm.position.y))
+	var tip := origin + Vector2(facing * (lunge_left + attack_reach), 0.0)
+	var wall := terrain_ray(origin, tip)
 	if not wall.is_empty():
-		tip.x = wall.position.x - global_position.x
-	start -= warning_label.position
-	tip -= warning_label.position
+		tip = wall.position
+	return PackedVector2Array([origin, tip])
+
+func _draw_reach() -> void:
+	var segment := _reach_warning_segment()
+	var localize := warning_label.get_global_transform().affine_inverse()
+	var start := localize * segment[0]
+	var tip := localize * segment[1]
 	var progress := clampf(1.0 - state_timer / telegraph_time, 0.0, 1.0)
 	warning_label.draw_line(start, tip, Color(0.9, 0.25, 0.12, 0.45), 3.0)
 	warning_label.draw_line(start, start.lerp(tip, progress), WARNING_COLOR, 3.0)
