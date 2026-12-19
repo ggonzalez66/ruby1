@@ -32,6 +32,9 @@ const WARN := Color(1.0, 0.72, 0.2)
 const STEAM := Color(0.92, 0.95, 1.0)
 const ARC := Color(0.55, 0.9, 1.0)
 const HAZARD_YELLOW := Color(0.95, 0.72, 0.12)
+# Prensa: cabeza en óxido rojizo y aviso rojo de la zona que aplasta.
+const CRUSHER_BODY := Color(0.55, 0.24, 0.18)
+const CRUSH_RED := Color(1.0, 0.22, 0.16)
 const SAW_RADIUS := 34.0
 const CRUSHER_HEAD := 50.0
 const STEAM_BURST := 0.55
@@ -325,9 +328,33 @@ func _draw_crusher() -> void:
 	var half := size.x * 0.5
 	var top := -size.y
 	var head_top := crusher_head_top()
+	var head_bottom := head_top + CRUSHER_HEAD
+	# Zona de aplastamiento (debajo de la cabeza hasta el suelo): siempre se ve tenue y, al avisar, late en
+	# rojo con flechas hacia abajo, como el aviso de las vallas eléctricas.
+	var zone_height := -head_bottom
+	if zone_height > 2.0:
+		var pulse := 0.5 + 0.5 * sin(clock * 22.0)
+		var fill := 0.07 + (0.2 * pulse if is_warning() else 0.0)
+		draw_rect(Rect2(-half, head_bottom, size.x, zone_height), Color(CRUSH_RED, fill))
+		var edge := Color(CRUSH_RED, 0.35 + (0.5 * pulse if is_warning() else 0.0))
+		draw_dashed_line(Vector2(-half, head_bottom), Vector2(-half, 0), edge, 2.0, 10.0)
+		draw_dashed_line(Vector2(half, head_bottom), Vector2(half, 0), edge, 2.0, 10.0)
+		if is_warning():
+			for i in range(3):
+				var ay := head_bottom + zone_height * (0.25 + 0.25 * i) + fposmod(clock * 160.0, zone_height * 0.25)
+				if ay < -8.0:
+					draw_colored_polygon(PackedVector2Array([Vector2(-12, ay - 10), Vector2(12, ay - 10), Vector2(0, ay + 4)]), Color(CRUSH_RED, 0.8))
+	# Franja rayada en el suelo: el borde exacto de lo que aplasta.
+	var stripe_x := -half
+	var stripe := 0
+	while stripe_x < half:
+		draw_rect(Rect2(stripe_x, -6, minf(14.0, half - stripe_x), 6), (CRUSH_RED if is_warning() and int(clock * 14.0) % 2 == 0 else HAZARD_YELLOW) if stripe % 2 == 0 else STEEL_DARK)
+		stripe_x += 14.0
+		stripe += 1
 	# Riel y vástago.
 	draw_rect(Rect2(-12, top - 30, 24, head_top - top + 30), STEEL_DARK)
-	draw_rect(Rect2(-half, head_top, size.x, CRUSHER_HEAD), STEEL)
+	# Cabeza en óxido rojizo: se distingue del metal del escenario.
+	draw_rect(Rect2(-half, head_top, size.x, CRUSHER_HEAD), CRUSHER_BODY)
 	# Plataforma de la cabeza (se puede pisar).
 	draw_rect(Rect2(-half, head_top, size.x, 6), Color(0.55, 0.58, 0.63))
 	draw_rect(Rect2(-half, head_top + 6, size.x, 3), STEEL_DARK)
@@ -337,9 +364,8 @@ func _draw_crusher() -> void:
 		draw_rect(Rect2(x, head_top + CRUSHER_HEAD - 10, minf(12.0, half - x), 10), HAZARD_YELLOW if index % 2 == 0 else STEEL_DARK)
 		x += 12.0
 		index += 1
-	# Sombra de aviso en el suelo.
-	var alpha := 0.15 + (0.45 if is_warning() and int(clock * 14.0) % 2 == 0 else 0.0)
-	draw_rect(Rect2(-half, -6, size.x, 6), Color(WARN, alpha))
+	if is_warning():
+		draw_rect(Rect2(-half, head_bottom - 4, size.x, 4), Color(CRUSH_RED, 0.9))
 
 func _draw_saw() -> void:
 	var half := travel * 0.5

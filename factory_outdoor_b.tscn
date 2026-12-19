@@ -33,11 +33,11 @@ altitude_offset = 0
 script = ExtResource("21_decor")
 mode = "outdoor"
 area = Rect2(10100, -1100, 2100, 1100)
-fence_from = 500
+fence_from = -2300
 fence_to = 9900
 
 [node name="BoundaryLeft" type="StaticBody2D" parent="."]
-position = Vector2(-30, -820)
+position = Vector2(-2630, -820)
 collision_layer = 2
 script = ExtResource("13_platform")
 size = Vector2(60, 2360)
@@ -70,10 +70,10 @@ script = ExtResource("25_gate")
 size = Vector2(60, 300)
 
 [node name="Ground" type="StaticBody2D" parent="."]
-position = Vector2(1381.5, 150)
+position = Vector2(81.5, 150)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(2763, 300)
+size = Vector2(5363, 300)
 style = 0
 
 [node name="CanalBed2763" type="StaticBody2D" parent="."]
@@ -159,9 +159,9 @@ size = Vector2(4111, 300)
 style = 0
 
 [node name="TitleOutdoor" type="Label" parent="."]
-offset_left = 140
+offset_left = -2460
 offset_top = -460
-offset_right = 1040
+offset_right = -1560
 offset_bottom = -400
 theme_override_colors/font_color = Color(1, 0.88, 0.55, 0.55)
 theme_override_colors/font_outline_color = Color(0.05, 0.08, 0.05, 0.6)
@@ -170,7 +170,7 @@ theme_override_font_sizes/font_size = 34
 text = "LA FÁBRICA · EL CANAL"
 
 [node name="SignObjective" type="Node2D" parent="."]
-position = Vector2(60, 0)
+position = Vector2(-2540, 0)
 script = ExtResource("14_sign")
 text = "La salida se abre al romper los extractores activos: no hace falta derrotar a nadie.
 Las columnas de humo rojo delatan los recintos con máquina. Sus compuertas revientan al tocarlas. Golpea el extractor hasta vaciar su tanque y ejecútalo con un ataque fuerte: te cura."
@@ -820,7 +820,7 @@ stage = 0
 exit_path = NodePath("../FactoryDoor")
 
 [node name="Playerr" parent="." instance=ExtResource("1_player")]
-position = Vector2(200, -2)
+position = Vector2(-2400, -2)
 
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("5_hud")

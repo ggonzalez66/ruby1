@@ -192,6 +192,9 @@ def ox(x):
     return int(round(x * OX))
 
 ENTRANCE_X = 900
+# Explanada antes del muro del recinto (se empieza en x = -APPROACH + 200): para llegar corriendo a la
+# compuerta de entrada e irrumpir en la base enemiga.
+APPROACH = 2600
 
 OUTDOOR_THEMES = {
     "a": dict(title="LA FÁBRICA · AFUERAS", seed=11, high=-510, containers=3, canals=[], pits=[], silos=[], hawks=False),
@@ -208,8 +211,8 @@ def outdoor_stage(K, theme):
     rng = random.Random(cfg["seed"])
     W = OUTDOOR_WIDTH
     high = cfg["high"]
-    decor(K, "outdoor", (W - 2300, -1100, 2100, 1100), fence_from="500", fence_to=str(W - 2500))
-    K.block("BoundaryLeft", -60, 0, -2000, 360, K.WALL)
+    decor(K, "outdoor", (W - 2300, -1100, 2100, 1100), fence_from=str(-APPROACH + 300), fence_to=str(W - 2500))
+    K.block("BoundaryLeft", -APPROACH - 60, -APPROACH, -2000, 360, K.WALL)
     K.block("BoundaryRight", W, W + 60, -2000, 360, K.METAL)
     # Entrada al recinto de la fábrica (guiño a la intro de Symphony of the Night): se empieza fuera, ante
     # un muro alto, y se entra reventando la gran compuerta a la carrera.
@@ -218,10 +221,10 @@ def outdoor_stage(K, theme):
     gate(K, "EntranceGate", ENTRANCE_X, 0, height=300, width=60)
     # Suelo con canales (agua que frena) y fosos de espinas.
     cuts = sorted([(ox(a), ox(b), "canal") for a, b in cfg["canals"]] + [(ox(a), ox(b), "pit") for a, b in cfg["pits"]])
-    x = 0
+    x = -APPROACH  # el suelo empieza en la explanada, sin costura en x = 0
     for index, (a, b, kind) in enumerate(cuts + [(W, W, "end")]):
         if a > x:
-            K.block("Ground" if x == 0 else f"Ground{x}", x, a, 0, 300)
+            K.block("Ground" if x == -APPROACH else f"Ground{x}", x, a, 0, 300)
         if kind == "canal":
             K.block(f"CanalBed{a}", a, b, 140, 300, K.METAL)
             water(K, f"CanalWater{a}", a, b, 20, 120)
@@ -232,8 +235,8 @@ def outdoor_stage(K, theme):
             K.block(f"PitBed{a}", a, b, 110, 300, K.METAL)
             K.thorns(f"PitThorns{a}", a, b, 110, 12)
         x = b
-    K.floor_title("TitleOutdoor", 140, -460, cfg["title"])
-    objective_sign(K, 60, 0)
+    K.floor_title("TitleOutdoor", -APPROACH + 140, -460, cfg["title"])
+    objective_sign(K, -APPROACH + 60, 0)
     # Bifurcación tras la recta inicial: subida a la ruta alta.
     climb = [(1700, 1940, -JUMP_STEP), (2000, 2240, -2 * JUMP_STEP)]
     level = -2 * JUMP_STEP
@@ -637,7 +640,7 @@ def main():
     jobs = []
     for theme, suffix in zip("abcdef", ["", "_b", "_c", "_d", "_e", "_f"]):
         jobs.append((f"factory_outdoor{suffix}.tscn", lambda K, t=theme: outdoor_stage(K, t), outdoor_spawns(theme),
-                     {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, 200, 0.0))
+                     {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, -APPROACH + 200, 0.0))
     for theme, suffix in zip("abcdef", ["", "_b", "_c", "_d", "_e", "_f"]):
         start = 160
         jobs.append((f"factory_indoor{suffix}.tscn", lambda K, t=theme: indoor_stage(K, t), indoor_spawns(theme),

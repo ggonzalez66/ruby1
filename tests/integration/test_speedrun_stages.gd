@@ -63,6 +63,8 @@ func _run() -> void:
 		check(get_nodes_in_group(&"turrets").size() >= 1, "%s: hay torretas" % path.get_file())
 		if outdoor:
 			check(current_scene.has_node("EntranceGate") and current_scene.has_node("CompoundWall"), "%s: se empieza fuera y se entra por una compuerta" % path.get_file())
+			var start_gap: float = current_scene.get_node("EntranceGate").global_position.x - get_first_node_in_group(&"player").global_position.x
+			check(start_gap >= 2000.0, "%s: carrera larga hasta la compuerta (%.0f px)" % [path.get_file(), start_gap])
 		else:
 			var steps: Array = current_scene.get_children().filter(func(n): return String(n.name).match("F?Step*") and n is StaticBody2D)
 			check(not steps.is_empty() and steps.all(func(n): return n.is_in_group(&"one_way_platforms") or n.get("one_way") == true), "%s: escalones atravesables (%d)" % [path.get_file(), steps.size()])
