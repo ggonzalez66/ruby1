@@ -68,6 +68,8 @@ var map_seed := 0
 # Vector2i(columna, fila) -> tipo.
 var cells := {}
 var visited := {}
+# Las variantes de ida se conservan por panel, no por posición en el mazo.
+var outbound_layouts := {}
 var current := Vector2i(3, 0)
 var fights_cleared := 0
 # Resultado de la carrera al Ruby contra el León Blanco (sun_race.gd): tiempo, si ganaste y la vida.
@@ -131,6 +133,7 @@ func generate_map(seed_value: int) -> void:
 	rng.seed = seed_value
 	cells.clear()
 	visited.clear()
+	outbound_layouts.clear()
 	for row in range(ROWS.size()):
 		for column in range(ROWS[row][0], ROWS[row][1] + 1):
 			cells[Vector2i(column, row)] = FIGHT
@@ -191,6 +194,41 @@ func available_moves() -> Array:
 			moves.append(cell)
 	return moves
 
+# El mapa de vuelta usa otro conjunto de visitas: la ida solo informa el dibujo.
+func return_moves(from: Vector2i, returning_visited: Dictionary) -> Array:
+	var candidates: Array = _return_neighbors(from)
+	return candidates.filter(func(cell): return not returning_visited.has(cell) and _tree_reachable(cell, returning_visited))
+
+func _return_neighbors(from: Vector2i) -> Array:
+	if from == TOWER_CELL:
+		return TOWER_COLUMNS.map(func(column): return Vector2i(column, ROWS.size() - 1))
+	if not cells.has(from) or cell_type(from) == START:
+		return []
+	return neighbors(from).filter(func(cell): return cell.y <= from.y)
+
+func _tree_reachable(from: Vector2i, returning_visited: Dictionary) -> bool:
+	var seen := {from: true}
+	var queue := [from]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		if cell_type(cell) == START:
+			return true
+		for next in _return_neighbors(cell):
+			if not seen.has(next) and not returning_visited.has(next):
+				seen[next] = true
+				queue.append(next)
+	return false
+
+func return_layout_for(cell: Vector2i) -> Array:
+	if outbound_layouts.has(cell):
+		return outbound_layouts[cell].duplicate()
+	var layout := []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([map_seed, cell, "red_return"])
+	for options in FIGHT_VARIANTS:
+		layout.append(rng.randi_range(0, options.size() - 1))
+	return layout
+
 func _tower_reachable(from: Vector2i) -> bool:
 	var seen := {from: true}
 	var queue := [from]
@@ -213,6 +251,7 @@ func enter(cell: Vector2i) -> bool:
 	match cell_type(cell):
 		FIGHT:
 			_pick_fight_layout()
+			outbound_layouts[cell] = fight_layout.duplicate()
 			change_scene(fight_scene(0))
 		FOUNTAIN:
 			change_scene(FOUNTAIN_SCENE)
