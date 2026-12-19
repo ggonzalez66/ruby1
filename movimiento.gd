@@ -552,6 +552,9 @@ var knife_throw_pose_timer := 0.0
 var jade_fire_cooldown_timer := 0.0
 @export var jade_fire_cooldown := 1.0
 var mantle_active := false
+var mantle_jump_queued := false
+var mantle_entry_speed := 0.0
+var mantle_jump_carry := 0.0
 var mantle_elapsed := 0.0
 var mantle_from := Vector2.ZERO
 var mantle_height := 0.0
@@ -803,7 +806,9 @@ func _physics_process(delta: float) -> void:
 	var stunned: bool = block_stun_timer > 0.0
 	_update_drop_through(delta)
 	if Input.is_action_just_pressed("jump") and not stunned:
-		if Input.is_action_pressed("move_down") and _try_drop_through():
+		if mantle_active:
+			mantle_jump_queued = true
+		elif Input.is_action_pressed("move_down") and _try_drop_through():
 			pass
 		elif roar_active:
 			# El rugido solo se cancela saltando.
@@ -935,6 +940,7 @@ func _physics_process(delta: float) -> void:
 	_update_impact_wave_visual()
 	var fall_speed: float = velocity.y
 	var feet_before := global_position
+	var approach_speed := velocity.x
 	var ailment_slow: float = ailments.movement_scale() if ailments != null else 1.0
 	velocity.x *= ailment_slow
 	move_and_slide()
@@ -952,7 +958,7 @@ func _physics_process(delta: float) -> void:
 	elif attack_mode == ATTACK_HEAVY and is_on_wall():
 		_scrape_heavy_attack_on_wall(delta)
 
-	_try_start_mantle(move_input)
+	_try_start_mantle(move_input, approach_speed)
 
 	# El ataque en carrera aéreo (y su giro) contra una pared, manteniendo correr, entra en el wallride
 	# sin perder el flow.
@@ -1709,6 +1715,11 @@ func is_crouching() -> bool:
 		and velocity.y >= 0.0 and not wrath.controls_movement()
 
 func _apply_horizontal_movement(move_input: float, delta: float) -> void:
+	if mantle_jump_carry > 0.0:
+		mantle_jump_carry = maxf(mantle_jump_carry - delta, 0.0)
+		if not is_on_floor() and hurt_lock_timer <= 0.0 and velocity.x * mantle_dir > 0.0 and move_input * mantle_dir >= 0.0:
+			return
+		mantle_jump_carry = 0.0
 	if backflip_run_direction != 0:
 		velocity.x = move_toward(velocity.x, 0.0, sprint_brake_deceleration * delta)
 		return
@@ -2224,6 +2235,8 @@ func _release_drop_through() -> void:
 	drop_through_platform = null
 
 func _cancel_all_states() -> void:
+	mantle_jump_carry = 0.0
+	mantle_jump_queued = false
 	ground_hop_rising = false
 	if combo != null:
 		combo.cancel()
@@ -2645,7 +2658,7 @@ func on_knife_shined(knife: Node) -> void:
 
 # ---------- Mantle automático
 
-func _try_start_mantle(move_input: float) -> void:
+func _try_start_mantle(move_input: float, approach_speed: float) -> void:
 	# Al chocar contra un borde cuya parte de arriba queda a la altura del cuerpo, se sube solo.
 	if is_on_floor() or not is_on_wall() or mantle_active or roar_active or wall_embedded:
 		return
@@ -2663,6 +2676,10 @@ func _try_start_mantle(move_input: float) -> void:
 	var height := _find_mantle_height(direction, reach)
 	if height < 0.0:
 		return
+	mantle_jump_queued = false
+	mantle_entry_speed = maxf(approach_speed * direction, 0.0)
+	if wallride_active or wall_cling_timer > 0.0:
+		mantle_entry_speed = maxf(mantle_entry_speed, sprint_speed)
 	mantle_keep_sprint = (is_sprinting or long_jump_active or wallride_active or wall_cling_timer > 0.0) and _sprint_held()
 	wallride_active = false
 	_stop_sprint()
@@ -2702,6 +2719,17 @@ func _apply_mantle(delta: float) -> void:
 	var advance: float = clamp((t - 0.6) / 0.4, 0.0, 1.0)
 	global_position = mantle_from + Vector2(mantle_dir * mantle_forward * advance, -(mantle_height + 1.0) * rise)
 	velocity = Vector2.ZERO
+	if mantle_jump_queued and rise >= 1.0:
+		mantle_active = false
+		mantle_jump_queued = false
+		jump_buffer_timer = 0.0
+		coyote_timer = 0.0
+		wall_contact_direction = 0
+		jump_cut_available = false
+		mantle_jump_carry = 0.20
+		velocity = Vector2(mantle_dir * maxf(mantle_entry_speed, max_speed), -460.0)
+		Fx.dust(get_parent(), global_position, Vector2(-mantle_dir, 0.6), 6, 0.9)
+		return
 	if t >= 1.0:
 		mantle_active = false
 		velocity = Vector2(mantle_dir * max_speed * 0.6, 40.0)
