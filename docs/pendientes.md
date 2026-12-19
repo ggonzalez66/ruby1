@@ -1,40 +1,60 @@
 # Pendientes de Ruby1
 
-Lista viva de pedidos del usuario que todavía no están implementados. Al terminar uno, se borra de aquí
-y se menciona el commit en el reporte.
+Lista viva de pedidos. **Para agregar algo, pégalo en "Nuevos pedidos"** (como venga, sin formato); lo
+ordenamos y repartimos nosotros. `[x]` = hecho (con el commit), `[ ]` = pendiente, `[~]` = en curso.
 
-## Tanda en curso (aprobada)
+## Nuevos pedidos (pegar aquí)
 
-- [ ] **Duelo contra el León Blanco** (@claude). Usa el resultado de la carrera del Sol (`RunState.sun_race`:
-      tiempo, si ganaste, vida con la que llegas). Si le ganas, el León no tiene buff; si pierdes, empieza
-      con una ventaja visible que se rompe con un parry (no más vida). Repertorio armado con los movimientos
-      que más usaste en la carrera (dash, uppercut, pesado). Probar dos llegadas: ganar con poca vida y
-      perder con mucha.
-- [ ] **Pruebas en rojo desde antes** (@claude): `test_speedrun` (nodo nulo), `test_art_refresh`,
-      `test_combat_revision`. Arreglarlas antes de tocar el combate del duelo.
-- [ ] **Acceso a todos los extractores** (@claude): comprobar en las 12 variantes que cada puesto tiene
-      un acceso libre (silos, torretas, entrada, fosos). Los silos ya los corrigió `b44c976`.
-- [ ] **La vuelta en una sola sala** (@default-this-device): León Rojo con tinte rojo provisional, SSS fijo
-      y salida por un atajo que no existía a la ida. Sin extractores ni jefes.
-- [ ] **Rutas de fábrica** (después, entre los dos): la ruta rápida y la segura se reencuentran sin
-      retroceder, y la semilla cambia qué camino conviene.
+-
 
-## Siguiente tanda (pedido del usuario, 2026-12-18)
+## En curso
 
-1. **Entrada a las afueras más larga.** El tramo antes de la primera compuerta destructible debe ser
-   mucho más largo: correr hasta reventarla, con sensación de irrumpir en la base enemiga.
-2. **Paredes de enredaderas de la arena de jefes aún más cortas:** lo justo para un wallrun y subir.
-3. **Salto en mantle (nueva mecánica).** Durante el mantle, apretar salto lanza a Viridy hacia adelante
-   y arriba, como un monkey de parkour. Hoy el mantle pierde la velocidad acumulada; esto da una forma
-   activa de conservarla.
-4. **Menos cooldown en el dash attack**, para que sea más entretenido.
-5. **Torretas más amenazantes:** que disparen casi igual que los robots disparadores.
-6. **Lámparas celestes de las vallas eléctricas destructibles y rebotables con heavy aéreo.** Si se
-   destruyen las dos, la valla se desactiva.
-7. **Prensas más legibles:** se confunden con el escenario por el color. Agregar un indicador de la zona
-   que van a aplastar, como el aviso de las trampas eléctricas.
-8. **Indicador de ataque de los enemigos a media altura.** Hoy sale abajo; debe aparecer más o menos
-   donde sale el ataque, para que el jugador lea la dirección y pueda parrear.
+- [~] **Vuelta del León Rojo como segunda run por el mapa de paneles** (@default-this-device).
+      Reglas aprobadas por el usuario:
+      - Se parte desde la Torre y se puede elegir **cualquier hexágono vecino** hacia el Árbol Madre, también
+        los no visitados; la ruta de la ida aparece marcada.
+      - Cada etapa se juega **al revés**: desde la antena (arena) / la salida hasta la entrada.
+      - La vida funciona igual que en la primera parte: **si mueres, se acaba la run**.
+      - Las **fuentes y desvíos de riesgo se ven antes de elegir** panel.
+      - Al llegar al Árbol Madre: la cinemática de devolver el Ruby1 (ya hecha).
+      - La sala piloto actual (`red_return.tscn`) queda como salida de la Torre al mapa.
+- [~] **Generación trenzada en las fábricas** (@claude). Afueras hechas (ver abajo); falta el **interior**
+      (4 pisos) con la misma idea: rutas que se separan y se juntan, la semilla decide cuál conviene.
+
+## Hecho
+
+### Final de la run
+- [x] Carrera del Sol horizontal contra el fantasma del León Blanco, récord por versión (`07fbdb3`).
+- [x] 14 fps en el mundo del Sol: lava animada solo en pantalla (`99dec13`).
+- [x] Duelo contra el León Blanco tras la carrera; repertorio según tus movimientos (`6aafcee`).
+- [x] Buff del ganador de la carrera: **un revive** (tuyo o del León); morir sin revive reinicia el duelo con
+      la vida de llegada (`e1b63d9`).
+- [x] Fusión con el Ruby1 → vuelta del León Rojo (sala piloto, `2135cf2`) → cinemática de devolver el Ruby1
+      al Árbol Madre con resumen (`c6813a4`).
+- [x] Arte del León Rojo: tinte rojo provisional, se da por hecho.
+
+### Fábricas
+- [x] Entrada a las afueras mucho más larga (explanada de 2600 px) (`8366bcb`).
+- [x] Prensas en óxido con aviso rojo de la zona que aplastan (`8366bcb`).
+- [x] Paredes de enredaderas de la arena cortas (140 px) con escalón al pozo (`c62b8d4`).
+- [x] Sin plataforma sobre el guardián; aparece en cualquier piso de la arena (`c62b8d4`).
+- [x] Silos y contenedores: fondo con borde superior atravesable (`c62b8d4`).
+- [x] Recintos de extractores cerrados (compuerta obligatoria) y a ras para seguir el wallrun (`e1b63d9`).
+- [x] Acceso libre a todos los extractores (prueba `tests/tools/test_extractor_clearance.py`) (`b44c976`, `08eeddf`).
+- [x] Torretas: fijan la mira y disparan ráfagas de tres (`3b2fb05`).
+- [x] Lámparas de las vallas eléctricas rompibles y rebotables con pesado aéreo (`3b2fb05`).
+- [x] Afueras trenzadas: pilotos A/B (`79eb574`) y las 6 afueras de la run generadas así, con temas
+      (canal, patio, viaducto, silos, desguace).
+
+### Movimiento y combate
+- [x] Vapor como jump pad a ras de suelo, más rápido (`07fbdb3`, `bd429ea`).
+- [x] Salto con impulso al trepar (monkey) (`c0d8c33`).
+- [x] Menos cooldown en el dash attack (0,38 s) (`53f2e91`).
+- [x] Indicador de ataque enemigo a la altura del arma (`40c91a9`).
+- [x] Mejoras elementales de pesados: se activan al primer golpe con recarga de 3 s (`3b2fb05`).
+- [x] Ejecución certera como parte base del kit (`3b2fb05`).
+- [x] Critical Rush termina al llegar al máximo de golpes; la barra muestra el tiempo restante (`3b2fb05`).
+- [x] Pruebas en rojo arregladas (`08eeddf`, `a8d5dc0`, `03c814f`).
 
 ## Decisiones ya tomadas (no reabrir)
 
@@ -42,3 +62,4 @@ y se menciona el commit en el reporte.
   capturar al mismo jefe en la misma activación.
 - Carrera del Sol: los checkpoints guardan la posición, no la vida; morir reinicia el Sol con el reloj y
   el León corriendo. Récords por versión del circuito.
+- El León Blanco solo tiene el revive como ventaja (nada de anunciar más rápido ni pegar más fuerte).

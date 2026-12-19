@@ -87,5 +87,62 @@ func _run() -> void:
 			Input.action_release("move_right")
 			Input.action_release("dash")
 			check(crossed and hero.global_position.y > -10.0, "la ruta baja se cruza de punta a punta por el suelo (x %.0f)" % hero.global_position.x)
+	print("== Afueras con temas: todas trenzadas")
+	for path in ["res://factory_outdoor.tscn", "res://factory_outdoor_b.tscn", "res://factory_outdoor_c.tscn",
+			"res://factory_outdoor_d.tscn", "res://factory_outdoor_e.tscn", "res://factory_outdoor_f.tscn"]:
+		await open(path)
+		var director: Node = current_scene.get_node("RunDirector")
+		var favored: Dictionary = director.braid_favored
+		check(favored.size() >= 4, "%s: %d tramos trenzados" % [path.get_file(), favored.size()])
+		for e in get_nodes_in_group(&"enemies"):
+			e.process_mode = Node.PROCESS_MODE_DISABLED
+		var hero: CharacterBody2D = get_first_node_in_group(&"player")
+		var high_y: float = current_scene.get_node("S1HighA").global_position.y
+		for seg in favored:
+			var stair: Node2D = current_scene.get_node("S%dStair1" % seg)
+			var x0: float = stair.global_position.x - 370.0
+			var next: Node2D = current_scene.get_node_or_null("S%dStair1" % (seg + 1))
+			var x_end: float = (next.global_position.x - 370.0) if next else current_scene.get_node("FactoryDoor").global_position.x
+			hero._respawn_player()
+			hero.current_health = hero.max_health
+			if favored[seg] == "high":
+				var geyser: Node2D = current_scene.get_node("S%dGeyser" % seg)
+				var landed := false
+				# Dos intentos: el respawn puede pillar al vapor en plena ráfaga anterior.
+				for _attempt in range(2):
+					if landed:
+						break
+					hero.global_position = geyser.global_position + Vector2(-60, -2)
+					hero.velocity = Vector2.ZERO
+					await frames(20)
+					Input.action_press("move_right")
+					for _i in range(170):
+						await frames(1)
+						if hero.is_on_floor() and hero.global_position.y < high_y + 10.0:
+							landed = true
+							break
+					Input.action_release("move_right")
+				check(landed, "%s tramo %d: el géiser deja en la ruta alta" % [path.get_file(), seg])
+			else:
+				hero.global_position = Vector2(x0 + 100, -2)
+				hero.velocity = Vector2.ZERO
+				Input.action_press("move_right")
+				Input.action_press("dash")
+				var crossed := false
+				for f in range(700):
+					# Salta los fosos y canales de la explanada si los hay.
+					if f % 40 == 0:
+						Input.action_press("jump")
+						hero.jump_buffer_timer = 0.12
+					elif f % 40 == 14:
+						Input.action_release("jump")
+					await frames(1)
+					if hero.global_position.x > x_end - 50.0:
+						crossed = true
+						break
+				Input.action_release("move_right")
+				Input.action_release("dash")
+				Input.action_release("jump")
+				check(crossed, "%s tramo %d: la ruta baja se cruza por el suelo (x %.0f de %.0f)" % [path.get_file(), seg, hero.global_position.x, x_end])
 	print("RESULTADO: %d/%d" % [checks - fails, checks])
 	quit(1 if fails else 0)

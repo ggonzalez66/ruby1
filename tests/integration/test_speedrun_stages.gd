@@ -170,7 +170,7 @@ func _run() -> void:
 	check(turret.turret_shots_left == 0 and not turret.turret_locked and is_equal_approx(turret.angle, angle_at_first), "completa la ráfaga sin corregir la mira")
 
 	print("== Uppercut a través de pasarelas")
-	var walk: StaticBody2D = current_scene.get_node("Ascent0")
+	var walk: StaticBody2D = current_scene.get_node("S0Stair1")
 	player.global_position = Vector2(walk.global_position.x, -2)
 	player.velocity = Vector2.ZERO
 	await frames(6)

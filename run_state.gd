@@ -25,8 +25,7 @@ const LION_DUEL_SCENE := "res://lion_duel.tscn"
 # con mazos independientes para las dos fases.
 const FIGHT_VARIANTS := [
 	["res://factory_outdoor.tscn", "res://factory_outdoor_b.tscn", "res://factory_outdoor_c.tscn",
-		"res://factory_outdoor_d.tscn", "res://factory_outdoor_e.tscn", "res://factory_outdoor_f.tscn",
-		"res://factory_braid.tscn"],
+		"res://factory_outdoor_d.tscn", "res://factory_outdoor_e.tscn", "res://factory_outdoor_f.tscn"],
 	["res://factory_indoor.tscn", "res://factory_indoor_b.tscn", "res://factory_indoor_c.tscn",
 		"res://factory_indoor_d.tscn", "res://factory_indoor_e.tscn", "res://factory_indoor_f.tscn"],
 	["res://factory_boss.tscn"],

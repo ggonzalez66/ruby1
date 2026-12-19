@@ -411,61 +411,150 @@ def braid_enclosure(K, name, x0, floor_y, segment, route, slab=False):
     K.S.nodes[-1] += f'\nmetadata/braid_segment = {segment}\nmetadata/braid_route = "{route}"'
 
 
-def braid_stage(K, title, bias):
-    W = BRAID_WIDTH
-    high = BRAID_HIGH
+# Temas de las afueras trenzadas (reemplazan a las afueras fijas): cambian el largo de los tramos, la altura de
+# la ruta alta y adornos neutrales que afectan a las dos rutas por igual (canales bajo la escalera, fosos y silos
+# en la explanada de reunión, contenedores atravesables).
+BRAID_THEMES = {
+    "a": dict(title="LA FÁBRICA · AFUERAS", seed=11, segments=5, high=-510, canal=False, pits=False, silos=False, containers=False, hawks=False),
+    "b": dict(title="LA FÁBRICA · EL CANAL", seed=23, segments=5, high=-510, canal=True, pits=False, silos=False, containers=False, hawks=False),
+    "c": dict(title="LA FÁBRICA · PATIO DE CARGA", seed=37, segments=5, high=-510, canal=False, pits=False, silos=False, containers=True, hawks=False),
+    "d": dict(title="VIADUCTO", seed=41, segments=5, high=-680, canal=False, pits=False, silos=False, containers=False, hawks=True),
+    "e": dict(title="SILOS GEMELOS", seed=53, segments=5, high=-510, canal=False, pits=False, silos=True, containers=False, hawks=False),
+    "f": dict(title="EL DESGUACE", seed=67, segments=5, high=-510, canal=False, pits=True, silos=False, containers=True, hawks=False),
+    # Pilotos: 4 tramos fijos de 2600 px, con recintos desde el primero.
+    "pilot": dict(title="AFUERAS TRENZADAS", seed=5, segments=4, high=-510, canal=False, pits=False, silos=False, containers=False, hawks=False, fixed=True),
+}
+
+
+def braid_base(cfg):
+    """Largo mínimo de un tramo: escalera, pasarela, recinto alto, último tramo y explanada (2600 con tres
+    peldaños; cada peldaño extra de la ruta alta suma 200)."""
+    return 2000 + 200 * int(round(-cfg["high"] / JUMP_STEP))
+
+
+def braid_layout(cfg):
+    """Inicio y largo de cada tramo (los pilotos, fijos; el resto según la semilla del tema)."""
+    rng = random.Random(cfg["seed"])
+    x = BRAID_START
+    segments = []
+    base = braid_base(cfg)
+    for _ in range(cfg["segments"]):
+        length = base if cfg.get("fixed") else rng.randrange(base, base + 360, 40)
+        segments.append((x, length))
+        x += length
+    return segments, x + 1300
+
+
+def braid_stage(K, cfg_or_title, bias=""):
+    cfg = dict(BRAID_THEMES["pilot"], title=cfg_or_title) if isinstance(cfg_or_title, str) else cfg_or_title
+    rng = random.Random(cfg["seed"] + 500)
+    segments, W = braid_layout(cfg)
+    high = cfg["high"]
+    steps = int(round(-high / JUMP_STEP))
     decor(K, "outdoor", (W - 2300, -1100, 2100, 1100), fence_from=str(-APPROACH + 300), fence_to=str(W - 2500))
     K.block("BoundaryLeft", -APPROACH - 60, -APPROACH, -2000, 360, K.WALL)
     K.block("BoundaryRight", W, W + 60, -2000, 360, K.METAL)
     K.block("CompoundWall", ENTRANCE_X - 30, ENTRANCE_X + 30, -2000, -300, K.METAL)
     K.block("CompoundWallCap", ENTRANCE_X - 70, ENTRANCE_X + 70, -330, -300, K.METAL)
     gate(K, "EntranceGate", ENTRANCE_X, 0, height=300, width=60)
-    K.block("Ground", -APPROACH, W, 0, 300)
-    K.floor_title("TitleOutdoor", -APPROACH + 140, -460, title)
+    # Suelo con cortes (canales bajo la escalera, fosos en la explanada).
+    cuts = []
+    for seg, (x0, length) in enumerate(segments):
+        if cfg["canal"] and seg % 2 == 0:
+            cuts.append((x0 + 320, x0 + 700, "canal"))
+        if cfg["pits"] and seg < len(segments) - 1:
+            merge_x = x0 + length - 250
+            cuts.append((merge_x + 60, merge_x + 220, "pit"))
+    x = -APPROACH
+    for a, b, kind in cuts + [(W, W, "end")]:
+        if a > x:
+            K.block("Ground" if x == -APPROACH else f"Ground{x}", x, a, 0, 300)
+        if kind == "canal":
+            K.block(f"CanalBed{a}", a, b, 140, 300, K.METAL)
+            water(K, f"CanalWater{a}", a, b, 20, 120)
+            K.block(f"CanalStepW{a}", a, a + 90, 60, 80, K.METAL)
+            K.block(f"CanalStepE{a}", b - 90, b, 60, 80, K.METAL)
+        elif kind == "pit":
+            K.block(f"PitBed{a}", a, b, 110, 300, K.METAL)
+            K.thorns(f"PitThorns{a}", a, b, 110, 12)
+        x = b
+    K.floor_title("TitleOutdoor", -APPROACH + 140, -460, cfg["title"])
     objective_sign(K, -APPROACH + 60, 0, " Cada tramo se abre en dos rutas: mira cuál conviene.")
-    for seg in range(BRAID_SEGMENTS):
-        x0 = BRAID_START + seg * BRAID_SEGMENT
-        split_x = x0 + 150          # donde se separan las rutas
-        merge_x = x0 + 2350         # donde la alta baja a la explanada común
+    posts = 0
+    for seg, (x0, length) in enumerate(segments):
+        d = length - braid_base(cfg)      # largo extra del tramo, repartido entre la pasarela y el suelo
+        split_x = x0 + 150
+        merge_x = x0 + length - 250
+        with_posts = cfg.get("fixed") or seg > 0
         # Ruta alta, entrada lenta (siempre): escalera de pasarelas.
-        for k in range(1, 4):
-            K.catwalk(f"S{seg}Stair{k}", split_x + 120 + (k - 1) * 200, split_x + 320 + (k - 1) * 200, -k * JUMP_STEP)
-        # Entrada rápida (solo si conviene la alta): géiser que lanza directo a la pasarela.
-        hazard(K, f"S{seg}Geyser", "steam", split_x + 610, 0, (90, -high + 60), period=3.0, phase=seg * 0.7,
-               active=0.8, damage=4, launch=1250)
+        for k in range(1, steps + 1):
+            K.catwalk(f"S{seg}Stair{k}", split_x + 120 + (k - 1) * 200, split_x + 320 + (k - 1) * 200, max(-k * JUMP_STEP, high))
+        stair_end = split_x + 320 + (steps - 1) * 200
+        # Entrada rápida (solo si conviene la alta): géiser bajo el último peldaño.
+        hazard(K, f"S{seg}Geyser", "steam", stair_end - 110, 0, (90, -high + 60), period=3.0, phase=seg * 0.7,
+               active=0.8, damage=4, launch=1250 if high > -600 else 1450)
         braid_tag(K, seg, "high")
-        # Pasarela alta en tres tramos con huecos saltables y un recinto sobre losa en medio.
-        a0 = split_x + 820
-        K.catwalk(f"S{seg}HighA", a0, a0 + 380, high)
-        braid_enclosure(K, f"S{seg}HighPost", a0 + 380 + 170, high, seg, "high", slab=True)
-        b0 = a0 + 380 + 170 + 440 + 170
+        a0 = stair_end + 100
+        a1 = a0 + 380 + d // 2
+        K.catwalk(f"S{seg}HighA", a0, a1, high)
+        if with_posts:
+            braid_enclosure(K, f"HighPost{posts}", a1 + 170, high, seg, "high", slab=True)
+            b0 = a1 + 170 + 440 + 170
+        else:
+            b0 = a1 + 180
+            K.catwalk(f"S{seg}HighMid", b0, b0 + 430, high)
+            b0 += 430 + 180
         K.catwalk(f"S{seg}HighB", b0, merge_x, high)
-        # Arriba, solo si conviene la baja: láser y sierra que obligan a esperar.
-        hazard(K, f"S{seg}HighLaser", "laser", a0 + 190, high, (60, 190), period=2.4, phase=seg * 0.5, active=1.0)
+        # Arriba, solo si conviene la baja: láser o sierra (según el tramo) que obligan a esperar.
+        if rng.random() < 0.5:
+            hazard(K, f"S{seg}HighLaser", "laser", (a0 + a1) / 2, high, (60, 190), period=2.4, phase=seg * 0.5, active=1.0)
+        else:
+            hazard(K, f"S{seg}HighLaser", "laser", (a0 + a1) / 2, high, (60, 190), period=1.8, phase=seg * 0.5, active=1.2)
         braid_tag(K, seg, "low")
-        hazard(K, f"S{seg}HighSaw", "saw", (b0 + merge_x) / 2, high, (0, 0), period=2.8, travel=merge_x - b0 - 120, damage=12)
+        hazard(K, f"S{seg}HighSaw", "saw", (b0 + merge_x) / 2, high, (0, 0), period=2.8, travel=max(merge_x - b0 - 120, 80), damage=12)
         braid_tag(K, seg, "low")
         # Ruta baja: recinto de suelo bajo la pasarela.
-        braid_enclosure(K, f"S{seg}LowPost", x0 + 1150, 0, seg, "low")
+        low_post = max(x0 + 1150 + d // 2, stair_end + 480)
+        if with_posts:
+            braid_enclosure(K, f"GroundPost{posts}", low_post, 0, seg, "low")
+            posts += 1
         # Abajo, solo si conviene la alta: dos prensas en el paso.
-        for n, cx in enumerate((x0 + 1000, x0 + 1850)):
+        for n, cx in enumerate((stair_end + 200, low_post + 700)):
             hazard(K, f"S{seg}Crusher{n}", "crusher", cx, 0, (170, 330), period=2.2, phase=n * 0.5 + seg * 0.3,
                    active=0.5, warn=0.6, damage=18)
             braid_tag(K, seg, "high")
-        # Explanada de reunión (merge_x .. x0 + BRAID_SEGMENT): suelo libre, ambas rutas llegan aquí.
+        # Adornos neutrales: contenedores atravesables junto a la escalera, silo en la explanada.
+        if cfg["containers"] and seg % 2 == 1:
+            K.block(f"Container{seg}", x0 + 20, x0 + 140, -150, 0, K.METAL, top_only=True)
+        if cfg["silos"] and seg % 2 == 1 and seg < len(segments) - 1:
+            K.block(f"Silo{seg}", merge_x + 20, merge_x + 260, high - 120, 0, K.METAL, top_only=True)
     door(K, "FactoryDoor", W - 450, 0, "ENTRAR")
     camera(K, "CameraGate", 2100, -460, 70, 30, 3.8)
-    camera(K, "TurretMid", BRAID_START + 2 * BRAID_SEGMENT + 300, high - 230, 100, 40, 4.4, turret=True)
-    # Sesgo del piloto: "high"/"low" fuerza que esa ruta convenga en 3 de 4 tramos; "" = semilla de la run.
-    return bias
+    camera(K, "CameraMid", W // 2, high - 190, 95, 40, 4.4)
+    camera(K, "CameraDoor", W - 450, -330, 125, 30, 4.2)
+    mid_seg = segments[len(segments) // 2]
+    camera(K, "TurretMid", mid_seg[0] + 300, high - 230, 100, 40, 4.4, turret=True)
+    return high
 
 
-def braid_spawns():
+def braid_spawns(cfg=None):
+    cfg = cfg or BRAID_THEMES["pilot"]
+    segments, _ = braid_layout(cfg)
+    high = cfg["high"]
+    aerial = "hawk" if cfg["hawks"] else "flyer"
+    # Cinco guardias en el primer enfrentamiento (uno por tramo, alternando suelo y ruta alta); el resto se
+    # suma con la profundidad, como en las afueras de antes.
+    first = [("melee", 600, 0), ("shooter_high", 1100, high), ("rifleman", 1700, 0), ("melee", 900, 0), ("shooter_high", 1300, high)]
+    deeper = [("hound", 1, 2300, 0, 2), ("rifleman", 3, 1700, 0, 2), (aerial, 2, 1400, high - 220, 3),
+              ("melee", 3, 600, 0, 3), (aerial, 0, 1400, high - 220, 4), ("hound", 4, 2300, 0, 5)]
     posts = [("bush", 620, 0)]
-    for seg in range(BRAID_SEGMENTS):
-        x0 = BRAID_START + seg * BRAID_SEGMENT
-        posts += [("melee", x0 + 600, 0), ("shooter_high", x0 + 1100, BRAID_HIGH), ("rifleman", x0 + 1700, 0, 2),
-                  ("hound", x0 + 2300, 0, 2), ("flyer", x0 + 1400, BRAID_HIGH - 220, 3)]
+    for seg, (x0, length) in enumerate(segments):
+        if seg < len(first):
+            kind, dx, y = first[seg]
+            posts.append((kind, x0 + dx, y))
+    for kind, seg, dx, y, depth in deeper:
+        seg = min(seg, len(segments) - 1)
+        posts.append((kind, segments[seg][0] + dx, y, depth))
     return posts
 
 
@@ -732,16 +821,15 @@ def build_tower(K):
 
 def main():
     jobs = []
+    # Afueras: generación trenzada con temas (las afueras fijas de antes quedan en outdoor_stage, sin uso).
     for theme, suffix in zip("abcdef", ["", "_b", "_c", "_d", "_e", "_f"]):
-        jobs.append((f"factory_outdoor{suffix}.tscn", lambda K, t=theme: outdoor_stage(K, t), outdoor_spawns(theme),
+        cfg = BRAID_THEMES[theme]
+        jobs.append((f"factory_outdoor{suffix}.tscn", lambda K, c=cfg: braid_stage(K, c), braid_spawns(cfg),
                      {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, -APPROACH + 200, 0.0))
-    # Piloto de afueras trenzadas: dos semillas que favorecen caminos opuestos.
+    # Pilotos de afueras trenzadas: dos semillas que favorecen caminos opuestos.
     for suffix, title, bias in (("a", "AFUERAS TRENZADAS · ALTA", "high"), ("b", "AFUERAS TRENZADAS · BAJA", "low")):
-        jobs.append((f"factory_braid_{suffix}.tscn", lambda K, t=title: braid_stage(K, t, ""), braid_spawns(),
+        jobs.append((f"factory_braid_{suffix}.tscn", lambda K, t=title: braid_stage(K, t), braid_spawns(),
                      {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")', "braid_bias": f'"{bias}"'}, -APPROACH + 200, 0.0))
-    # Versión de la run: la semilla de la run decide tramo a tramo qué ruta conviene.
-    jobs.append(("factory_braid.tscn", lambda K: braid_stage(K, "LA FÁBRICA · RUTAS CRUZADAS", ""), braid_spawns(),
-                 {"stage": "0", "exit_path": 'NodePath("../FactoryDoor")'}, -APPROACH + 200, 0.0))
     for theme, suffix in zip("abcdef", ["", "_b", "_c", "_d", "_e", "_f"]):
         start = 160
         jobs.append((f"factory_indoor{suffix}.tscn", lambda K, t=theme: indoor_stage(K, t), indoor_spawns(theme),
