@@ -24,6 +24,9 @@ FLOOR = 440
 # bunnyhops, el full hop y el salto largo + frontflip pasan por debajo sin tocarlas; para trepar hay que
 # subir con doble salto y engancharse.
 SHAFT_CLEARANCE = 180
+# Largo de las paredes de enredaderas que cuelgan en la arena del guardián: solo lo justo para un wallrun
+# y subir (referencia del usuario).
+ARENA_VINE_WALL = 140
 
 
 AIR_KINDS = ("flyer", "stinger", "restorer", "bush", "hawk")
@@ -57,10 +60,13 @@ def scene(K, director_props, spawns, build, player_x, player_y=-2, background=No
     surfaces, solids = [], []
     original_block, original_catwalk = K.block, K.catwalk
 
-    def block(name, x0, x1, y_top, y_bottom, style=K.GROUND):
-        surfaces.append((x0, x1, y_top))
-        solids.append((x0, x1, y_top, y_bottom))
-        original_block(name, x0, x1, y_top, y_bottom, style)
+    def block(name, x0, x1, y_top, y_bottom, style=K.GROUND, top_only=False, solid=True):
+        # Las estructuras de fondo solo aportan su borde superior; los adornos sin colisión, nada.
+        if solid:
+            surfaces.append((x0, x1, y_top))
+            if not top_only:
+                solids.append((x0, x1, y_top, y_bottom))
+        original_block(name, x0, x1, y_top, y_bottom, style, top_only, solid)
 
     def catwalk(name, x0, x1, y_top, thickness=20, style=K.METAL):
         surfaces.append((x0, x1, y_top))
@@ -163,9 +169,11 @@ def enclosure(K, name, x0, floor_y, route, width=440, height=250, slab=False):
     x1 = x0 + width
     if slab:
         K.block(f"{name}Floor", x0 - 30, x1 + 30, floor_y, floor_y + 40, K.METAL)
-    K.block(f"{name}Roof", x0 - 10, x1 + 10, floor_y - height - 30, floor_y - height, K.METAL)
-    K.block(f"{name}LintelL", x0, x0 + 40, floor_y - height, floor_y - 200, K.METAL)
-    K.block(f"{name}LintelR", x1 - 40, x1, floor_y - height, floor_y - 200, K.METAL)
+    # Techo con borde superior atravesable y dinteles de adorno: el wallrun por la compuerta sigue de largo
+    # hasta arriba del recinto en vez de chocar con los dinteles.
+    K.block(f"{name}Roof", x0, x1, floor_y - height - 30, floor_y - height, K.METAL, top_only=True)
+    K.block(f"{name}LintelL", x0, x0 + 40, floor_y - height, floor_y - 200, K.METAL, solid=False)
+    K.block(f"{name}LintelR", x1 - 40, x1, floor_y - height, floor_y - 200, K.METAL, solid=False)
     gate(K, f"{name}GateL", x0 + 20, floor_y)
     gate(K, f"{name}GateR", x1 - 20, floor_y)
     extractor(K, f"{name}Extractor", (x0 + x1) / 2, floor_y, route)
@@ -327,7 +335,7 @@ def outdoor_stage(K, theme):
         if sx is None:
             raise ValueError(f"{theme}: el silo {n} no cabe sin bloquear un acceso")
         # Silo: torre maciza; se sube por el pozo entre el silo y un pilar (walljumps) o se rodea por arriba.
-        K.block(f"Silo{n}", sx, sx + 420, high - 120, 0, K.METAL)
+        K.block(f"Silo{n}", sx, sx + 420, high - 120, 0, K.METAL, top_only=True)
         K.block(f"SiloPillar{n}", sx - 386, sx - 346, high + 60, -140, K.CLIMB_WALL)
         blocked.append((sx - 420, sx + 460))
         silo_clearance.append((sx - 420, sx + 460))
@@ -338,9 +346,9 @@ def outdoor_stage(K, theme):
         cx = rng.randint(1900, W - 1700)
         if not free(cx - 40, cx + 300):
             continue
-        K.block(f"Container{cx}", cx, cx + 260, -150, 0, K.METAL)
+        K.block(f"Container{cx}", cx, cx + 260, -150, 0, K.METAL, top_only=True)
         if placed % 2 == 0:
-            K.block(f"ContainerTop{cx}", cx + 50, cx + 260, -300, -150, K.METAL)
+            K.block(f"ContainerTop{cx}", cx + 50, cx + 260, -300, -150, K.METAL, top_only=True)
         blocked.append((cx - 40, cx + 300))
         placed += 1
     # Prensas en la ruta baja: algo de riesgo también abajo, pero con ritmo predecible.
@@ -591,19 +599,21 @@ def build_arena(K, tower_top):
     # Cubiertas laterales: se sube por el pozo entre la pared exterior y un pilar trepable (walljumps).
     K.block("DeckLeft", 386, 1150, deck_y, deck_y + 40, K.METAL)
     K.block("DeckRight", W - 1150, W - 386, deck_y, deck_y + 40, K.METAL)
-    K.block("ShaftPillarLeft", 346, 386, deck_y, -SHAFT_CLEARANCE, K.CLIMB_WALL)
-    K.block("ShaftPillarRight", W - 386, W - 346, deck_y, -SHAFT_CLEARANCE, K.CLIMB_WALL)
+    K.block("ShaftPillarLeft", 346, 386, deck_y, deck_y + ARENA_VINE_WALL, K.CLIMB_WALL)
+    K.block("ShaftPillarRight", W - 386, W - 346, deck_y, deck_y + ARENA_VINE_WALL, K.CLIMB_WALL)
+    # Con las enredaderas cortas, un escalón atravesable en cada pozo deja la pared al alcance de un salto.
+    K.catwalk("ShaftStepL", 90, 290, -230)
+    K.catwalk("ShaftStepR", W - 290, W - 90, -230)
     # Plataformas bajas para no depender solo de los pozos.
-    for name, a, b, y in (("PlatLowL", 1300, 1520, -200), ("PlatLowR", W - 1520, W - 1300, -200),
-                          ("PlatMid", cx - 200, cx + 200, -330)):
+    for name, a, b, y in (("PlatLowL", 1300, 1520, -200), ("PlatLowR", W - 1520, W - 1300, -200)):
         if tower_top:
             K.platform(name, a, b, y)
         else:
             K.catwalk(name, a, b, y)
     # Puente alto: pilares trepables que bajan de él y escalones atravesables desde las cubiertas.
     K.block("Bridge", 1500, W - 1500, bridge_y, bridge_y + 40, K.METAL)
-    K.block("BridgePillarL", 1500, 1540, bridge_y + 40, -560, K.CLIMB_WALL)
-    K.block("BridgePillarR", W - 1540, W - 1500, bridge_y + 40, -560, K.CLIMB_WALL)
+    K.block("BridgePillarL", 1500, 1540, bridge_y + 40, bridge_y + 40 + ARENA_VINE_WALL, K.CLIMB_WALL)
+    K.block("BridgePillarR", W - 1540, W - 1500, bridge_y + 40, bridge_y + 40 + ARENA_VINE_WALL, K.CLIMB_WALL)
     K.catwalk("BridgeStepL", 1190, 1410, deck_y - 220)
     K.catwalk("BridgeStepR", W - 1410, W - 1190, deck_y - 220)
     perch(K, "PerchGround", cx, 0, 300, W - 200)

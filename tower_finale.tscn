@@ -78,18 +78,34 @@ size = Vector2(764, 40)
 style = 5
 
 [node name="ShaftPillarLeft" type="StaticBody2D" parent="."]
-position = Vector2(366, -320)
+position = Vector2(366, -390)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 280)
+size = Vector2(40, 140)
 style = 4
 
 [node name="ShaftPillarRight" type="StaticBody2D" parent="."]
-position = Vector2(4034, -320)
+position = Vector2(4034, -390)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 280)
+size = Vector2(40, 140)
 style = 4
+
+[node name="ShaftStepL" type="StaticBody2D" parent="."]
+position = Vector2(190, -220)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(200, 20)
+style = 5
+one_way = true
+
+[node name="ShaftStepR" type="StaticBody2D" parent="."]
+position = Vector2(4210, -220)
+collision_layer = 2
+script = ExtResource("13_platform")
+size = Vector2(200, 20)
+style = 5
+one_way = true
 
 [node name="PlatLowL" type="StaticBody2D" parent="."]
 position = Vector2(1410, -190)
@@ -105,13 +121,6 @@ script = ExtResource("13_platform")
 size = Vector2(220, 20)
 style = 2
 
-[node name="PlatMid" type="StaticBody2D" parent="."]
-position = Vector2(2200, -320)
-collision_layer = 2
-script = ExtResource("13_platform")
-size = Vector2(400, 20)
-style = 2
-
 [node name="Bridge" type="StaticBody2D" parent="."]
 position = Vector2(2200, -880)
 collision_layer = 2
@@ -120,17 +129,17 @@ size = Vector2(1400, 40)
 style = 5
 
 [node name="BridgePillarL" type="StaticBody2D" parent="."]
-position = Vector2(1520, -710)
+position = Vector2(1520, -790)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 300)
+size = Vector2(40, 140)
 style = 4
 
 [node name="BridgePillarR" type="StaticBody2D" parent="."]
-position = Vector2(2880, -710)
+position = Vector2(2880, -790)
 collision_layer = 2
 script = ExtResource("13_platform")
-size = Vector2(40, 300)
+size = Vector2(40, 140)
 style = 4
 
 [node name="BridgeStepL" type="StaticBody2D" parent="."]

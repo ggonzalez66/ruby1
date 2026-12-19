@@ -24,6 +24,18 @@ enum Style { GROUND, SLAB, PLATFORM, WALL, CLIMB_WALL, METAL, SUN }
 	set(value):
 		one_way = value
 		_rebuild()
+# Estructura de fondo (silos, contenedores, techos de recintos): se dibuja entera pero solo su borde superior
+# es una pasarela atravesable; el cuerpo no choca, así no da la ilusión de un muro que sí se atraviesa.
+@export var top_only := false:
+	set(value):
+		top_only = value
+		_rebuild()
+# Sin colisión alguna (dinteles decorativos).
+@export var solid := true:
+	set(value):
+		solid = value
+		_rebuild()
+const TOP_ONLY_THICKNESS := 20.0
 
 const MOSS := Color(0.29, 0.47, 0.22)
 const MOSS_LIGHT := Color(0.45, 0.66, 0.3)
@@ -55,14 +67,24 @@ func _rebuild() -> void:
 		collision = CollisionShape2D.new()
 		add_child(collision)
 	var rect := RectangleShape2D.new()
-	rect.size = size
+	var passable := one_way or top_only
+	if top_only:
+		rect.size = Vector2(size.x, minf(TOP_ONLY_THICKNESS, size.y))
+		collision.position = Vector2(0, (rect.size.y - size.y) * 0.5)
+		z_index = -1
+	else:
+		rect.size = size
+		collision.position = Vector2.ZERO
 	collision.shape = rect
-	collision.one_way_collision = one_way
+	collision.disabled = not solid
+	collision.one_way_collision = passable
 	collision.one_way_collision_margin = 10.0
-	if one_way:
+	if passable and solid:
 		add_to_group(&"one_way_platforms")
 	elif is_in_group(&"one_way_platforms"):
 		remove_from_group(&"one_way_platforms")
+	if not solid:
+		z_index = -1
 	queue_redraw()
 
 # Para los rayos de los enemigos: lo atravesable no es pared ni techo.

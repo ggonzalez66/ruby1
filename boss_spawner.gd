@@ -103,6 +103,29 @@ func _spawn(index: int) -> void:
 			_add_boss(which, spawn_point + _entry_offset(TRIO_OFFSETS[which]), trio_health_factor)
 	else:
 		_add_boss(index, spawn_point, 1.0)
+		_place_on_random_perch(bosses[-1])
+
+# En las arenas con pisos (puntos de teletransporte "boss_perch"), el guardián solitario no siempre
+# aparece en el suelo: elige uno de los pisos al azar y pelea en su tramo.
+func _place_on_random_perch(boss: Node2D) -> void:
+	var scene := get_tree().current_scene
+	if scene == null or not boss.has_method("perches"):
+		return
+	var options: Array = scene.get_children().filter(func(node): return node is Marker2D and node.has_meta(&"boss_perch"))
+	if options.size() < 2:
+		return
+	var index := randi() % options.size()
+	var target: Marker2D = options[index]
+	if absf(target.global_position.y - spawn_point.y) < 40.0:
+		return
+	var low := float(target.get_meta(&"min_x", target.global_position.x - 200.0))
+	var high := float(target.get_meta(&"max_x", target.global_position.x + 200.0))
+	boss.global_position = Vector2(clampf(target.global_position.x, low + 60.0, high - 60.0), target.global_position.y)
+	boss.spawn_position = boss.position
+	boss.min_x = low
+	boss.max_x = high
+	boss.home_range = Vector2(low, high)
+	boss.perch_index = index
 
 func _entry_offset(offset: Vector2) -> Vector2:
 	return Vector2(-offset.x, offset.y) if entry_from_left else offset

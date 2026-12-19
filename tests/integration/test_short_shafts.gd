@@ -114,7 +114,8 @@ func _run() -> void:
 	for name in ["factory_boss.tscn", "tower_finale.tscn"]:
 		var boss: Node = load("res://" + name).instantiate()
 		var pillar: Node = boss.get_node("ShaftPillarLeft")
-		check(is_equal_approx(-rect_of(pillar).end.y, clearance), "%s: el pilar del pozo también es corto (%.0f px del suelo)" % [name, -rect_of(pillar).end.y])
+		var rect := rect_of(pillar)
+		check(rect.size.y <= 140.0 and -rect.end.y > clearance, "%s: el pilar del pozo es una pared corta de enredaderas (%.0f px de largo)" % [name, rect.size.y])
 		boss.free()
 
 	arena = Node2D.new()

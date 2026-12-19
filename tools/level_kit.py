@@ -90,14 +90,24 @@ def unique(prefix):
     return f"{prefix}{counters[prefix]}"
 
 
-def block(name, x0, x1, y_top, y_bottom, style=GROUND):
-    S.node(name or unique("Block"), "StaticBody2D", {
+def block(name, x0, x1, y_top, y_bottom, style=GROUND, top_only=False, solid=True):
+    props = {
         "position": vec((x0 + x1) / 2, (y_top + y_bottom) / 2),
         "collision_layer": 2,
         "script": f'ExtResource("{PLATFORM_SCRIPT}")',
         "size": vec(x1 - x0, y_bottom - y_top),
         "style": style,
-    })
+    }
+    if top_only:
+        props["top_only"] = "true"
+    if not solid:
+        props["solid"] = "false"
+    S.node(name or unique("Block"), "StaticBody2D", props)
+
+
+def backdrop(name, x0, x1, y_top, y_bottom, style=METAL):
+    """Estructura de fondo: se ve maciza pero solo su borde superior es pasarela atravesable."""
+    block(name, x0, x1, y_top, y_bottom, style, top_only=True)
 
 
 def catwalk(name, x0, x1, y_top, thickness=20, style=METAL):
