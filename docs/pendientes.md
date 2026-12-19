@@ -7,19 +7,14 @@ ordenamos y repartimos nosotros. `[x]` = hecho (con el commit), `[ ]` = pendient
 
 -
 
-## En curso
+## Pendiente (próxima sesión)
 
-- [~] **Vuelta del León Rojo como segunda run por el mapa de paneles** (@default-this-device).
-      Reglas aprobadas por el usuario:
-      - Se parte desde la Torre y se puede elegir **cualquier hexágono vecino** hacia el Árbol Madre, también
-        los no visitados; la ruta de la ida aparece marcada.
-      - Cada etapa se juega **al revés**: desde la antena (arena) / la salida hasta la entrada.
-      - La vida funciona igual que en la primera parte: **si mueres, se acaba la run**.
-      - Las **fuentes y desvíos de riesgo se ven antes de elegir** panel.
-      - Al llegar al Árbol Madre: la cinemática de devolver el Ruby1 (ya hecha).
-      - La sala piloto actual (`red_return.tscn`) queda como salida de la Torre al mapa.
-- [~] **Generación trenzada en las fábricas** (@claude). Afueras hechas (ver abajo); falta el **interior**
-      (4 pisos) con la misma idea: rutas que se separan y se juntan, la semilla decide cuál conviene.
+- [ ] **Interior trenzado** (@claude): los 4 pisos de la fábrica con la misma idea de las afueras (rutas que
+      se separan y se juntan; la semilla decide cuál conviene). Primero piloto A/B con `--braid-indoor-pilot-a/-b`.
+- [ ] **Recorrer las bajadas de la vuelta jugando** (salas `*_rev.tscn`), sobre todo los interiores de 4 pisos:
+      confirmar que no hay tramos trabados al bajar. Si alguno lo está, se arregla en el generador.
+- [ ] **Probar con mando** lo que solo se verificó con pruebas automáticas: final completo (carrera → duelo →
+      fusión → vuelta por el mapa → cinemática) y las afueras trenzadas con temas.
 
 ## Hecho
 
@@ -32,6 +27,10 @@ ordenamos y repartimos nosotros. `[x]` = hecho (con el commit), `[ ]` = pendient
 - [x] Fusión con el Ruby1 → vuelta del León Rojo (sala piloto, `2135cf2`) → cinemática de devolver el Ruby1
       al Árbol Madre con resumen (`c6813a4`).
 - [x] Arte del León Rojo: tinte rojo provisional, se da por hecho.
+- [x] Vuelta del León Rojo como segunda run por el mapa (`2fbbe9e`): desde la Torre, paneles nuevos o los de
+      la ida (en dorado), fuentes visibles antes de elegir, cada fábrica al revés (arena → interior → afueras,
+      salas `*_rev.tscn`, `7a155fb`) sin extractores ni guardias obligatorios; morir cierra la run; al llegar,
+      la cinemática del Árbol Madre.
 
 ### Fábricas
 - [x] Entrada a las afueras mucho más larga (explanada de 2600 px) (`8366bcb`).
@@ -44,7 +43,7 @@ ordenamos y repartimos nosotros. `[x]` = hecho (con el commit), `[ ]` = pendient
 - [x] Torretas: fijan la mira y disparan ráfagas de tres (`3b2fb05`).
 - [x] Lámparas de las vallas eléctricas rompibles y rebotables con pesado aéreo (`3b2fb05`).
 - [x] Afueras trenzadas: pilotos A/B (`79eb574`) y las 6 afueras de la run generadas así, con temas
-      (canal, patio, viaducto, silos, desguace).
+      (canal, patio, viaducto, silos, desguace) (`46e19d9`).
 
 ### Movimiento y combate
 - [x] Vapor como jump pad a ras de suelo, más rápido (`07fbdb3`, `bd429ea`).
